@@ -6,10 +6,8 @@ import { OutfitPreview } from '@/components/OutfitPreview';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
-import { Heart, Share2, Save, Eye } from 'lucide-react';
+import { Heart, Share2, Eye } from 'lucide-react';
 import { weatherService, WeatherData } from '@/services/weatherService';
-import wardrobeHero from '@/assets/wardrobe-hero.jpg';
-import aiAssistant from '@/assets/ai-assistant.jpg';
 
 interface WardrobeItem {
   id: string;
@@ -137,11 +135,6 @@ const Outfits = () => {
     ));
   };
 
-  const saveOutfit = (id: string) => {
-    console.log('Saving outfit:', id);
-    // Add save logic here
-  };
-
   const handlePreview = (userImage: string, outfitItems: string[]) => {
     console.log('Previewing outfit:', { userImage, outfitItems });
     // Handle preview logic
@@ -152,20 +145,13 @@ const Outfits = () => {
       <Navigation />
       <main className="md:ml-64 p-6">
         <div className="max-w-7xl mx-auto space-y-8">
-          {/* Hero Section */}
-          <div className="relative rounded-2xl overflow-hidden shadow-elegant">
-            <img
-              src={wardrobeHero}
-              alt="Fashion wardrobe"
-              className="w-full h-64 object-cover"
-            />
-            <div className="absolute inset-0 bg-gradient-to-r from-primary/80 to-primary/40 flex items-center justify-center">
-              <div className="text-center text-primary-foreground">
-                <h1 className="text-4xl font-bold mb-2">AI-Powered Outfit Suggestions</h1>
-                <p className="text-xl opacity-90">
-                  Personalized recommendations from your wardrobe
-                </p>
-              </div>
+          {/* Hero Section - Text only without image */}
+          <div className="relative rounded-2xl overflow-hidden shadow-elegant bg-gradient-to-r from-primary to-primary/70">
+            <div className="p-12 text-center text-primary-foreground">
+              <h1 className="text-4xl font-bold mb-4">AI-Powered Outfit Suggestions</h1>
+              <p className="text-xl opacity-90">
+                Personalized recommendations from your wardrobe
+              </p>
             </div>
           </div>
 
@@ -187,7 +173,9 @@ const Outfits = () => {
               <Card className="shadow-soft">
                 <CardHeader>
                   <CardTitle className="flex items-center gap-2">
-                    <img src={aiAssistant} alt="AI Assistant" className="h-8 w-8 rounded-full" />
+                    <div className="h-8 w-8 rounded-full bg-gradient-primary flex items-center justify-center">
+                      <span className="text-white font-bold">AI</span>
+                    </div>
                     Your Outfit Combinations
                   </CardTitle>
                 </CardHeader>
@@ -197,11 +185,12 @@ const Outfits = () => {
                       <Card key={outfit.id} className="shadow-soft hover:shadow-elegant transition-all duration-300 bg-gradient-accent">
                         <CardContent className="p-0">
                           <div className="relative">
-                            <img
-                              src={outfit.image}
-                              alt={outfit.name}
-                              className="w-full h-48 object-cover rounded-t-lg"
-                            />
+                            <div className="w-full h-48 bg-gradient-to-br from-primary/20 to-primary/10 rounded-t-lg flex items-center justify-center">
+                              <div className="text-center">
+                                <div className="text-3xl mb-2">👔</div>
+                                <p className="text-sm text-muted-foreground">Outfit Preview</p>
+                              </div>
+                            </div>
                             <div className="absolute top-2 right-2 flex gap-2">
                               <Button
                                 variant="ghost"

@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Link, useLocation } from 'react-router-dom';
+import { Link, useLocation } from 'react-router-dom'; // Keep these
 import { useAuth } from '@/contexts/AuthContext';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
@@ -12,7 +12,9 @@ import {
   Menu,
   X,
   LogOut,
-  Settings
+  Settings,
+  LogIn,
+  UserPlus
 } from 'lucide-react';
 
 const navItems = [
@@ -92,8 +94,24 @@ export const Navigation = () => {
             </Button>
           </Link>
           
-          {/* Logout option - less prominent */}
-          {user && (
+          {/* Show login/signup when NOT logged in */}
+          {!user ? (
+            <div className="space-y-2">
+              <Link to="/login">
+                <Button variant="outline" className="w-full justify-start">
+                  <LogIn className="mr-2 h-4 w-4" />
+                  Sign In
+                </Button>
+              </Link>
+              <Link to="/signup">
+                <Button variant="default" className="w-full">
+                  <UserPlus className="mr-2 h-4 w-4" />
+                  Sign Up
+                </Button>
+              </Link>
+            </div>
+          ) : (
+            /* Logout option when logged in */
             <div className="relative">
               {showLogoutConfirm ? (
                 <div className="space-y-2">
@@ -157,7 +175,11 @@ export const Navigation = () => {
               
               <nav className="space-y-2 mb-4">
                 {navItems.map((item) => (
-                  <Link key={item.href} to={item.href} onClick={() => setIsOpen(false)}>
+                  <Link 
+                    key={item.href} 
+                    to={item.href}
+                    onClick={() => setIsOpen(false)}
+                  >
                     <Button
                       variant={location.pathname === item.href ? "default" : "ghost"}
                       className="w-full justify-start"
@@ -168,8 +190,24 @@ export const Navigation = () => {
                   </Link>
                 ))}
                 
-                {/* Mobile logout option */}
-                {user && (
+                {/* Show login/signup when NOT logged in (mobile) */}
+                {!user ? (
+                  <>
+                    <Link to="/login" onClick={() => setIsOpen(false)}>
+                      <Button variant="outline" className="w-full justify-start">
+                        <LogIn className="mr-3 h-4 w-4" />
+                        Sign In
+                      </Button>
+                    </Link>
+                    <Link to="/signup" onClick={() => setIsOpen(false)}>
+                      <Button variant="default" className="w-full">
+                        <UserPlus className="mr-3 h-4 w-4" />
+                        Sign Up
+                      </Button>
+                    </Link>
+                  </>
+                ) : (
+                  /* Logout option when logged in (mobile) */
                   <>
                     {showLogoutConfirm ? (
                       <div className="space-y-2 p-2">

@@ -1,5 +1,4 @@
 import { useState } from "react";
-import { Link, useNavigate } from "react-router-dom";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from "@/components/ui/card";
@@ -7,7 +6,6 @@ import { Label } from "@/components/ui/label";
 import { useToast } from "@/components/ui/use-toast";
 
 const Login = () => {
-  const navigate = useNavigate();
   const { toast } = useToast();
   const [isLoading, setIsLoading] = useState(false);
   const [formData, setFormData] = useState({
@@ -39,7 +37,6 @@ const Login = () => {
           id: user.id,
           name: user.name,
           email: user.email,
-          // Don't store password in session
         }));
         
         toast({
@@ -47,7 +44,8 @@ const Login = () => {
           description: `Welcome back, ${user.name}!`,
         });
         
-        navigate("/profile");
+        // Redirect to profile using hash URL
+        window.location.href = "/#/profile";
       } else {
         toast({
           title: "Error",
@@ -113,14 +111,14 @@ const Login = () => {
         <CardFooter className="flex flex-col space-y-4">
           <div className="text-center text-sm">
             Don't have an account?{" "}
-            <Link to="/signup" className="text-blue-600 hover:underline font-medium">
+            <a href="#/signup" className="text-blue-600 hover:underline font-medium">
               Sign up here
-            </Link>
+            </a>
           </div>
           <div className="text-center text-sm text-gray-500">
-            <Link to="/forgot-password" className="text-blue-600 hover:underline">
+            <a href="#/forgot-password" className="text-blue-600 hover:underline">
               Forgot your password?
-            </Link>
+            </a>
           </div>
         </CardFooter>
       </Card>

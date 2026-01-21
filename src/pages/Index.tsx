@@ -8,8 +8,6 @@ import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { Sparkles, Calendar, Shirt, Palette, ArrowRight, UserPlus } from 'lucide-react';
 import { weatherService, WeatherData } from '@/services/weatherService';
-import wardrobeHero from '@/assets/wardrobe-hero.jpg';
-import aiAssistant from '@/assets/ai-assistant.jpg';
 
 // Mock wardrobe items for demonstration
 const mockWardrobeItems = [
@@ -70,42 +68,35 @@ const Index = () => {
       <Navigation />
       <main className="md:ml-64 p-6">
         <div className="max-w-7xl mx-auto space-y-8">
-          {/* Hero Section */}
-          <section className="relative rounded-2xl overflow-hidden shadow-elegant">
-            <img
-              src={wardrobeHero}
-              alt="Fashion wardrobe"
-              className="w-full h-80 object-cover"
-            />
-            <div className="absolute inset-0 bg-gradient-to-r from-primary/90 to-primary/50 flex items-center justify-center">
-              <div className="text-center text-primary-foreground px-6">
-                <h1 className="text-4xl md:text-5xl font-bold mb-4">
-                  Welcome to StyleMe
-                </h1>
-                <p className="text-xl mb-6 opacity-90">
-                  Your AI-powered wardrobe assistant with cool, calm styling
-                </p>
-                <div className="flex flex-wrap gap-4 justify-center">
-                  <Link to="/outfits">
-                    <Button size="lg" variant="secondary" className="shadow-soft">
-                      <Sparkles className="mr-2 h-5 w-5" />
-                      Get Outfit Suggestions
-                    </Button>
-                  </Link>
-                  <Link to="/wardrobe">
-                    <Button size="lg" variant="outline" className="bg-primary-foreground/10 border-primary-foreground/30 text-primary-foreground hover:bg-primary-foreground/20">
-                      <Shirt className="mr-2 h-5 w-5" />
-                      Manage Wardrobe
-                    </Button>
-                  </Link>
-                  {/* Sign Up Button */}
-                  <Link to="/signup">
-                    <Button size="lg" variant="outline" className="bg-green-600/20 border-green-400/30 text-white hover:bg-green-600/30">
-                      <UserPlus className="mr-2 h-5 w-5" />
-                      Get Started Free
-                    </Button>
-                  </Link>
-                </div>
+          {/* Hero Section - Updated without image */}
+          <section className="relative rounded-2xl overflow-hidden shadow-elegant bg-gradient-to-r from-primary to-primary/80">
+            <div className="p-12 text-center text-primary-foreground">
+              <h1 className="text-4xl md:text-5xl font-bold mb-4">
+                Welcome to StyleMe
+              </h1>
+              <p className="text-xl mb-8 opacity-90">
+                Your AI-powered wardrobe assistant with cool, calm styling
+              </p>
+              <div className="flex flex-wrap gap-4 justify-center">
+                <Link to="/outfits">
+                  <Button size="lg" variant="secondary" className="shadow-soft">
+                    <Sparkles className="mr-2 h-5 w-5" />
+                    Get Outfit Suggestions
+                  </Button>
+                </Link>
+                <Link to="/wardrobe">
+                  <Button size="lg" variant="outline" className="bg-primary-foreground/10 border-primary-foreground/30 text-primary-foreground hover:bg-primary-foreground/20">
+                    <Shirt className="mr-2 h-5 w-5" />
+                    Manage Wardrobe
+                  </Button>
+                </Link>
+                {/* Sign Up Button */}
+                <Link to="/signup">
+                  <Button size="lg" variant="outline" className="bg-green-600/20 border-green-400/30 text-white hover:bg-green-600/30">
+                    <UserPlus className="mr-2 h-5 w-5" />
+                    Get Started Free
+                  </Button>
+                </Link>
               </div>
             </div>
           </section>
@@ -144,7 +135,9 @@ const Index = () => {
                 <Card className="shadow-soft bg-gradient-cool">
                   <CardHeader>
                     <CardTitle className="flex items-center gap-2 text-primary-foreground">
-                      <img src={aiAssistant} alt="AI Assistant" className="h-6 w-6 rounded-full" />
+                      <div className="h-6 w-6 rounded-full bg-gradient-primary flex items-center justify-center">
+                        <span className="text-white text-xs font-bold">AI</span>
+                      </div>
                       Recent Activity
                     </CardTitle>
                   </CardHeader>

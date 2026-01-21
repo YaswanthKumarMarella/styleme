@@ -6,10 +6,10 @@ import { Button } from '@/components/ui/button';
 import { Navigation } from '@/components/Navigation';
 
 const Userpage = () => {
-  const { user } = useAuth(); // Get user from AuthContext
+  const { user } = useAuth();
   const [profile, setProfile] = useState({
     bio: '',
-    dp: '', // base64 image
+    dp: '',
   });
 
   useEffect(() => {
@@ -41,11 +41,16 @@ const Userpage = () => {
 
   if (!user) {
     return (
-      <div className="min-h-screen flex items-center justify-center">
-        <div className="text-center">
-          <h2 className="text-xl font-semibold mb-4">Please log in to view your wardrobe</h2>
-          <a href="/login" className="text-blue-600 underline">Go to Login</a>
-        </div>
+      <div className="min-h-screen bg-gradient-soft">
+        <Navigation />
+        <main className="md:ml-64 p-6">
+          <div className="flex items-center justify-center min-h-[60vh]">
+            <div className="text-center">
+              <h2 className="text-xl font-semibold mb-4">Please log in to view your wardrobe</h2>
+              <a href="#/login" className="text-blue-600 underline">Go to Login</a>
+            </div>
+          </div>
+        </main>
       </div>
     );
   }

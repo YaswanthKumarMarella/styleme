@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Link, useNavigate } from "react-router-dom";
+import { useAuth } from "@/contexts/AuthContext"; // Add this import
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from "@/components/ui/card";
@@ -7,8 +7,8 @@ import { Label } from "@/components/ui/label";
 import { useToast } from "@/components/ui/use-toast";
 
 const Signup = () => {
-  const navigate = useNavigate();
   const { toast } = useToast();
+  const { signup } = useAuth(); // Use AuthContext
   const [isLoading, setIsLoading] = useState(false);
   const [formData, setFormData] = useState({
     name: "",
@@ -49,47 +49,23 @@ const Signup = () => {
     setIsLoading(true);
 
     try {
-      // Get existing users from localStorage
-      const users = JSON.parse(localStorage.getItem("users") || "[]");
+      const success = await signup(formData.name, formData.email, formData.password);
       
-      // Check if user already exists
-      const userExists = users.some((user: any) => user.email === formData.email);
-      if (userExists) {
+      if (success) {
+        toast({
+          title: "Success!",
+          description: "Account created successfully",
+        });
+        
+        // Redirect to profile using hash URL
+        window.location.href = "/#/profile";
+      } else {
         toast({
           title: "Error",
           description: "User with this email already exists",
           variant: "destructive",
         });
-        return;
       }
-      
-      // Create new user
-      const newUser = {
-        id: Date.now().toString(),
-        name: formData.name,
-        email: formData.email,
-        password: formData.password, // In real app, hash this!
-        createdAt: new Date().toISOString(),
-      };
-      
-      // Save to localStorage
-      users.push(newUser);
-      localStorage.setItem("users", JSON.stringify(users));
-      
-      // Also store current session
-      localStorage.setItem("currentUser", JSON.stringify({
-        id: newUser.id,
-        name: newUser.name,
-        email: newUser.email,
-      }));
-      
-      toast({
-        title: "Success!",
-        description: "Account created successfully",
-      });
-      
-      // Redirect to profile page
-      navigate("/profile");
     } catch (error) {
       toast({
         title: "Error",
@@ -180,9 +156,9 @@ const Signup = () => {
           </div>
           <div className="text-center text-sm">
             Already have an account?{" "}
-            <Link to="/login" className="text-blue-600 hover:underline font-medium">
+            <a href="#/login" className="text-blue-600 hover:underline font-medium">
               Sign in
-            </Link>
+            </a>
           </div>
         </CardFooter>
       </Card>

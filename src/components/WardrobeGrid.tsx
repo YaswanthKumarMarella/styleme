@@ -1,12 +1,50 @@
-import { useState } from 'react';
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
+import { useState, useEffect } from 'react';
+import { Card, CardContent } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Badge } from '@/components/ui/badge';
-import { Plus, Upload, Heart, Tag } from 'lucide-react';
-import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from '@/components/ui/dialog';
 import { Label } from '@/components/ui/label';
-import { Textarea } from '@/components/ui/textarea';
+import { Plus, Heart, X, Trash2, Filter } from 'lucide-react';
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from '@/components/ui/dialog';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
+
+// Clothing categories (general)
+const clothingCategories = [
+  { value: 'shirt', label: 'Shirt' },
+  { value: 'tshirt', label: 'T-Shirt' },
+  { value: 'pant', label: 'Pant' },
+  { value: 'jeans', label: 'Jeans' },
+  { value: 'kurta', label: 'Kurta' },
+  { value: 'jacket', label: 'Jacket' },
+  { value: 'suit', label: 'Suit' },
+  { value: 'blazer', label: 'Blazer' },
+  { value: 'shorts', label: 'Shorts' },
+  { value: 'sweater', label: 'Sweater' },
+  { value: 'hoodie', label: 'Hoodie' },
+  { value: 'saree', label: 'Saree' },
+  { value: 'dress', label: 'Dress' },
+  { value: 'top', label: 'Top' },
+  { value: 'lehenga', label: 'Lehenga' },
+  { value: 'blouse', label: 'Blouse' },
+  { value: 'skirt', label: 'Skirt' },
+  { value: 'gown', label: 'Gown' },
+  { value: 'traditional', label: 'Traditional Wear' },
+  { value: 'shoes', label: 'Shoes' },
+  { value: 'accessories', label: 'Accessories' }
+];
+
+// Common colors for selection
+const commonColors = [
+  'White', 'Black', 'Blue', 'Red', 'Green', 'Yellow', 'Pink', 
+  'Purple', 'Orange', 'Brown', 'Gray', 'Navy', 'Maroon', 'Beige',
+  'Cream', 'Teal', 'Magenta', 'Cyan', 'Indigo', 'Violet'
+];
+
+// Clothing types/occasions
+const clothingTypes = [
+  'Casual', 'Formal', 'Party', 'Work', 'Sport', 'Evening',
+  'Wedding', 'Traditional', 'Beach', 'Winter', 'Summer'
+];
 
 interface WardrobeItem {
   id: string;
@@ -14,86 +52,87 @@ interface WardrobeItem {
   image: string;
   category: string;
   color: string;
-  season: string;
+  type: string;
   favorite: boolean;
+  timestamp: number;
 }
 
-// Mock data for demonstration
-const mockItems: WardrobeItem[] = [
-  {
-    id: '1',
-    name: 'Tshirt',
-    image: "https://i.imghippo.com/files/QtRB8668EPw.jpg",
-    category: 'Tshirts',
-    color: 'White',
-    season: 'All',
-    favorite: true,
-  },
-  {
-    id: '2', 
-    name: 'Blue Jeans',
-    image: "https://i.imghippo.com/files/vswu2763Nc.webp",
-    category: 'Pants',
-    color: 'Blue',
-    season: 'All',
-    favorite: false,
-  },
-  {
-    id: '3',
-    name: 'Saree',
-    image: "https://i.imghippo.com/files/cAnw3121gnc.jpg",
-    category: 'Sarees',
-    color: 'Golden',
-    season: 'Spring',
-    favorite: true,
-  },
-  {
-    id: '4',
-    name: 'Dress',
-    image: "https://i.imghippo.com/files/HPdd4485vk.webp",
-    category: 'Dresses',
-    color: 'Red',
-    season: 'Winter',
-    favorite: true,
-  },
-  {
-    id: '5',
-    name: 'Kurta',
-    image: "https://i.imghippo.com/files/hqV9652CtA.jpg",
-    category: 'Kurtas',
-    color: 'Pink',
-    season: 'Summer',
-    favorite: true,
-  },
-];
-
 export const WardrobeGrid = () => {
-  const [items, setItems] = useState<WardrobeItem[]>(mockItems);
-  const [selectedCategory, setSelectedCategory] = useState<string>('All');
+  const [items, setItems] = useState<WardrobeItem[]>([]);
+  const [selectedCategory, setSelectedCategory] = useState<string>('all');
+  const [selectedColor, setSelectedColor] = useState<string>('all');
+  const [selectedType, setSelectedType] = useState<string>('all');
+  const [viewMode, setViewMode] = useState<'grid' | 'list'>('grid');
   const [newItem, setNewItem] = useState({
     name: '',
     category: '',
     color: '',
-    season: '',
+    type: '',
     image: '',
   });
+  const [isLoading, setIsLoading] = useState(true);
+  const [isDialogOpen, setIsDialogOpen] = useState(false);
 
-  const categories = ['All', 'Tops','Shirts', 'Pants', 'Dresses','Kurtas','Sarees', 'Jackets', 'Shoes', 'Accessories'];
-  const seasons = ['All', 'Spring', 'Summer', 'Fall', 'Winter'];
+  // Load wardrobe items from localStorage
+  useEffect(() => {
+    const loadWardrobeData = () => {
+      try {
+        const savedItems = localStorage.getItem('wardrobeItems');
+        if (savedItems) {
+          setItems(JSON.parse(savedItems));
+        }
+      } catch (error) {
+        console.error('Error loading wardrobe data:', error);
+      } finally {
+        setIsLoading(false);
+      }
+    };
 
-  const filteredItems = selectedCategory === 'All' 
-    ? items 
-    : items.filter(item => item.category === selectedCategory);
+    loadWardrobeData();
+  }, []);
+
+  // Save items to localStorage
+  useEffect(() => {
+    if (!isLoading) {
+      localStorage.setItem('wardrobeItems', JSON.stringify(items));
+    }
+  }, [items, isLoading]);
+
+  // Filter items based on selected filters
+  const filteredItems = items.filter(item => {
+    const categoryMatch = selectedCategory === 'all' || item.category === selectedCategory;
+    const colorMatch = selectedColor === 'all' || item.color === selectedColor;
+    const typeMatch = selectedType === 'all' || item.type === selectedType;
+    return categoryMatch && colorMatch && typeMatch;
+  });
+
+  // Get unique colors and types from items for filter dropdowns
+  const availableColors = ['all', ...Array.from(new Set(items.map(item => item.color)))];
+  const availableTypes = ['all', ...Array.from(new Set(items.map(item => item.type)))];
 
   const toggleFavorite = (id: string) => {
-    setItems(items.map(item => 
+    const updatedItems = items.map(item => 
       item.id === id ? { ...item, favorite: !item.favorite } : item
-    ));
+    );
+    setItems(updatedItems);
+  };
+
+  const deleteItem = (id: string) => {
+    if (window.confirm('Are you sure you want to delete this item?')) {
+      const updatedItems = items.filter(item => item.id !== id);
+      setItems(updatedItems);
+    }
   };
 
   const handleImageUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (file) {
+      // Check file size (max 5MB)
+      if (file.size > 5 * 1024 * 1024) {
+        alert('File size should be less than 5MB');
+        return;
+      }
+      
       const reader = new FileReader();
       reader.onload = (e) => {
         setNewItem(prev => ({ ...prev, image: e.target?.result as string }));
@@ -103,156 +142,509 @@ export const WardrobeGrid = () => {
   };
 
   const addItem = () => {
-    if (newItem.name && newItem.category) {
-      const item: WardrobeItem = {
-        id: Date.now().toString(),
-        ...newItem,
-        favorite: false,
-      };
-      setItems([...items, item]);
-      setNewItem({ name: '', category: '', color: '', season: '', image: '' });
+    if (!newItem.name.trim()) {
+      alert('Please enter item name');
+      return;
     }
+    if (!newItem.category) {
+      alert('Please select a category');
+      return;
+    }
+    if (!newItem.image) {
+      alert('Please upload an image');
+      return;
+    }
+
+    const item: WardrobeItem = {
+      id: Date.now().toString(),
+      ...newItem,
+      favorite: false,
+      timestamp: Date.now(),
+    };
+    
+    const updatedItems = [...items, item];
+    setItems(updatedItems);
+    
+    // Reset form
+    setNewItem({ name: '', category: '', color: '', type: '', image: '' });
+    setIsDialogOpen(false);
   };
+
+  const clearFilters = () => {
+    setSelectedCategory('all');
+    setSelectedColor('all');
+    setSelectedType('all');
+  };
+
+  const getCategoryLabel = (value: string) => {
+    const category = clothingCategories.find(cat => cat.value === value);
+    return category?.label || value;
+  };
+
+  if (isLoading) {
+    return (
+      <div className="flex items-center justify-center min-h-[400px]">
+        <div className="text-center">
+          <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-primary mx-auto mb-4"></div>
+          <p className="text-muted-foreground">Loading your wardrobe...</p>
+        </div>
+      </div>
+    );
+  }
 
   return (
     <div className="space-y-6">
-      <div className="flex flex-wrap gap-2 mb-6">
-        {categories.map(category => (
-          <Button
-            key={category}
-            variant={selectedCategory === category ? "default" : "outline"}
-            size="sm"
-            onClick={() => setSelectedCategory(category)}
-          >
-            {category}
-          </Button>
-        ))}
-      </div>
-
-      <div className="flex justify-between items-center">
-        <h2 className="text-2xl font-semibold">My Wardrobe</h2>
-        
-        <Dialog>
-          <DialogTrigger asChild>
-            <Button className="bg-gradient-primary shadow-elegant">
-              <Plus className="h-4 w-4 mr-2" />
-              Add Item
-            </Button>
-          </DialogTrigger>
-          <DialogContent>
-            <DialogHeader>
-              <DialogTitle>Add New Item</DialogTitle>
-            </DialogHeader>
-            <div className="space-y-4">
-              <div>
-                <Label htmlFor="name">Item Name</Label>
-                <Input
-                  id="name"
-                  value={newItem.name}
-                  onChange={(e) => setNewItem(prev => ({ ...prev, name: e.target.value }))}
-                  placeholder="e.g., Black Blazer"
-                />
-              </div>
-              
-              <div>
-                <Label htmlFor="category">Category</Label>
-                <select
-                  id="category"
-                  value={newItem.category}
-                  onChange={(e) => setNewItem(prev => ({ ...prev, category: e.target.value }))}
-                  className="w-full p-2 border rounded-md"
-                >
-                  <option value="">Select category</option>
-                  {categories.slice(1).map(cat => (
-                    <option key={cat} value={cat}>{cat}</option>
-                  ))}
-                </select>
-              </div>
-
-              <div className="grid grid-cols-2 gap-4">
-                <div>
-                  <Label htmlFor="color">Color</Label>
-                  <Input
-                    id="color"
-                    value={newItem.color}
-                    onChange={(e) => setNewItem(prev => ({ ...prev, color: e.target.value }))}
-                    placeholder="e.g., Black"
-                  />
-                </div>
-                
-                <div>
-                  <Label htmlFor="season">Season</Label>
-                  <select
-                    id="season"
-                    value={newItem.season}
-                    onChange={(e) => setNewItem(prev => ({ ...prev, season: e.target.value }))}
-                    className="w-full p-2 border rounded-md"
-                  >
-                    <option value="">Select season</option>
-                    {seasons.slice(1).map(season => (
-                      <option key={season} value={season}>{season}</option>
-                    ))}
-                  </select>
-                </div>
-              </div>
-
-              <div>
-                <Label htmlFor="image">Upload Image</Label>
-                <Input
-                  id="image"
-                  type="file"
-                  accept="image/*"
-                  onChange={handleImageUpload}
-                />
-              </div>
-
-              <Button onClick={addItem} className="w-full">
-                Add to Wardrobe
-              </Button>
+      {/* Stats Summary */}
+      <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
+        <Card className="shadow-soft">
+          <CardContent className="p-4 text-center">
+            <div className="text-2xl font-bold text-primary">{items.length}</div>
+            <div className="text-sm text-muted-foreground">Total Items</div>
+          </CardContent>
+        </Card>
+        <Card className="shadow-soft">
+          <CardContent className="p-4 text-center">
+            <div className="text-2xl font-bold text-primary">
+              {items.filter(item => item.favorite).length}
             </div>
-          </DialogContent>
-        </Dialog>
+            <div className="text-sm text-muted-foreground">Favorites</div>
+          </CardContent>
+        </Card>
+        <Card className="shadow-soft">
+          <CardContent className="p-4 text-center">
+            <div className="text-2xl font-bold text-primary">
+              {new Set(items.map(item => item.category)).size}
+            </div>
+            <div className="text-sm text-muted-foreground">Categories</div>
+          </CardContent>
+        </Card>
+        <Card className="shadow-soft">
+          <CardContent className="p-4 text-center">
+            <div className="text-2xl font-bold text-primary">
+              {new Set(items.map(item => item.color)).size}
+            </div>
+            <div className="text-sm text-muted-foreground">Colors</div>
+          </CardContent>
+        </Card>
       </div>
 
-      <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-4">
-        {filteredItems.map((item) => (
-          <Card key={item.id} className="shadow-soft hover:shadow-elegant transition-all duration-300">
-            <CardContent className="p-0">
-              <div className="relative">
-                <img
-                  src={item.image || '/placeholder.svg'}
-                  alt={item.name}
-                  className="w-full h-48 object-cover rounded-t-lg"
-                />
+      {/* Filters and Controls */}
+      <Card className="shadow-soft border-none">
+        <CardContent className="p-6">
+          <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 mb-4">
+            <div>
+              <h2 className="text-2xl font-bold">My Clothing Collection</h2>
+              <p className="text-sm text-muted-foreground mt-1">
+                All items are automatically saved to your personal wardrobe
+              </p>
+            </div>
+            
+            <div className="flex items-center gap-3">
+              <div className="flex gap-2">
                 <Button
-                  variant="ghost"
+                  variant={viewMode === 'grid' ? 'default' : 'outline'}
                   size="icon"
-                  className="absolute top-2 right-2 bg-background/80 backdrop-blur-sm"
-                  onClick={() => toggleFavorite(item.id)}
+                  onClick={() => setViewMode('grid')}
                 >
-                  <Heart className={`h-4 w-4 ${item.favorite ? 'fill-red-500 text-red-500' : ''}`} />
+                  <div className="grid grid-cols-2 gap-0.5">
+                    <div className="w-1.5 h-1.5 bg-current rounded-sm"></div>
+                    <div className="w-1.5 h-1.5 bg-current rounded-sm"></div>
+                    <div className="w-1.5 h-1.5 bg-current rounded-sm"></div>
+                    <div className="w-1.5 h-1.5 bg-current rounded-sm"></div>
+                  </div>
+                </Button>
+                <Button
+                  variant={viewMode === 'list' ? 'default' : 'outline'}
+                  size="icon"
+                  onClick={() => setViewMode('list')}
+                >
+                  <div className="flex flex-col gap-0.5">
+                    <div className="w-4 h-0.5 bg-current rounded-sm"></div>
+                    <div className="w-4 h-0.5 bg-current rounded-sm"></div>
+                    <div className="w-4 h-0.5 bg-current rounded-sm"></div>
+                  </div>
                 </Button>
               </div>
-              <div className="p-4">
-                <h3 className="font-medium mb-2">{item.name}</h3>
-                <div className="flex flex-wrap gap-1">
-                  <Badge variant="outline" className="text-xs">
-                    {item.category}
-                  </Badge>
-                  <Badge variant="secondary" className="text-xs">
-                    {item.color}
-                  </Badge>
-                  {item.season && (
-                    <Badge variant="secondary" className="text-xs">
-                      {item.season}
-                    </Badge>
-                  )}
-                </div>
+
+              <Dialog open={isDialogOpen} onOpenChange={setIsDialogOpen}>
+                <DialogTrigger asChild>
+                  <Button className="bg-gradient-primary shadow-elegant hover:shadow-lg transition-shadow">
+                    <Plus className="h-4 w-4 mr-2" />
+                    Add New Item
+                  </Button>
+                </DialogTrigger>
+                <DialogContent className="max-w-md">
+                  <DialogHeader>
+                    <DialogTitle>Add New Clothing Item</DialogTitle>
+                  </DialogHeader>
+                  <div className="space-y-4">
+                    <div>
+                      <Label htmlFor="name">Item Name *</Label>
+                      <Input
+                        id="name"
+                        value={newItem.name}
+                        onChange={(e) => setNewItem(prev => ({ ...prev, name: e.target.value }))}
+                        placeholder="e.g., Blue Denim Jeans"
+                      />
+                    </div>
+                    
+                    <div>
+                      <Label htmlFor="category">Category *</Label>
+                      <Select
+                        value={newItem.category}
+                        onValueChange={(value) => setNewItem(prev => ({ ...prev, category: value }))}
+                      >
+                        <SelectTrigger>
+                          <SelectValue placeholder="Select category" />
+                        </SelectTrigger>
+                        <SelectContent>
+                          {clothingCategories.map(cat => (
+                            <SelectItem key={cat.value} value={cat.value}>{cat.label}</SelectItem>
+                          ))}
+                        </SelectContent>
+                      </Select>
+                    </div>
+
+                    <div className="grid grid-cols-2 gap-4">
+                      <div>
+                        <Label htmlFor="color">Color</Label>
+                        <Select
+                          value={newItem.color}
+                          onValueChange={(value) => setNewItem(prev => ({ ...prev, color: value }))}
+                        >
+                          <SelectTrigger>
+                            <SelectValue placeholder="Select color" />
+                          </SelectTrigger>
+                          <SelectContent>
+                            {commonColors.map(color => (
+                              <SelectItem key={color} value={color}>{color}</SelectItem>
+                            ))}
+                          </SelectContent>
+                        </Select>
+                      </div>
+                      
+                      <div>
+                        <Label htmlFor="type">Occasion/Type</Label>
+                        <Select
+                          value={newItem.type}
+                          onValueChange={(value) => setNewItem(prev => ({ ...prev, type: value }))}
+                        >
+                          <SelectTrigger>
+                            <SelectValue placeholder="Select type" />
+                          </SelectTrigger>
+                          <SelectContent>
+                            {clothingTypes.map(type => (
+                              <SelectItem key={type} value={type}>{type}</SelectItem>
+                            ))}
+                          </SelectContent>
+                        </Select>
+                      </div>
+                    </div>
+
+                    <div>
+                      <Label htmlFor="image">Upload Image *</Label>
+                      <div className="mt-2">
+                        {newItem.image ? (
+                          <div className="relative">
+                            <img
+                              src={newItem.image}
+                              alt="Preview"
+                              className="w-full h-48 object-cover rounded-md border"
+                            />
+                            <Button
+                              type="button"
+                              variant="destructive"
+                              size="sm"
+                              className="absolute top-2 right-2"
+                              onClick={() => setNewItem(prev => ({ ...prev, image: '' }))}
+                            >
+                              <X className="h-4 w-4" />
+                            </Button>
+                          </div>
+                        ) : (
+                          <div className="border-2 border-dashed border-muted-foreground/25 rounded-lg p-6 text-center hover:border-primary transition-colors">
+                            <div className="w-12 h-12 mx-auto mb-3 rounded-full bg-primary/10 flex items-center justify-center">
+                              <Plus className="h-6 w-6 text-primary" />
+                            </div>
+                            <p className="text-sm text-muted-foreground mb-2">
+                              Click to upload clothing image
+                            </p>
+                            <p className="text-xs text-muted-foreground mb-3">
+                              JPG, PNG up to 5MB
+                            </p>
+                            <Input
+                              id="image"
+                              type="file"
+                              accept="image/*"
+                              onChange={handleImageUpload}
+                              className="hidden"
+                            />
+                            <Button
+                              type="button"
+                              variant="outline"
+                              onClick={() => document.getElementById('image')?.click()}
+                            >
+                              Choose File
+                            </Button>
+                          </div>
+                        )}
+                      </div>
+                    </div>
+
+                    <Button 
+                      onClick={addItem} 
+                      className="w-full bg-gradient-primary"
+                      disabled={!newItem.name.trim() || !newItem.category || !newItem.image}
+                    >
+                      Add to Wardrobe
+                    </Button>
+                  </div>
+                </DialogContent>
+              </Dialog>
+            </div>
+          </div>
+
+          {/* Filter Controls */}
+          <div className="flex flex-wrap gap-3">
+            <div className="flex-1 min-w-[200px]">
+              <Label htmlFor="category-filter" className="text-sm mb-1 block">Category</Label>
+              <Select value={selectedCategory} onValueChange={setSelectedCategory}>
+                <SelectTrigger>
+                  <SelectValue placeholder="All Categories" />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="all">All Categories</SelectItem>
+                  {clothingCategories.map(cat => (
+                    <SelectItem key={cat.value} value={cat.value}>{cat.label}</SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </div>
+
+            <div className="flex-1 min-w-[200px]">
+              <Label htmlFor="color-filter" className="text-sm mb-1 block">Color</Label>
+              <Select value={selectedColor} onValueChange={setSelectedColor}>
+                <SelectTrigger>
+                  <SelectValue placeholder="All Colors" />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="all">All Colors</SelectItem>
+                  {availableColors.filter(color => color !== 'all').map(color => (
+                    <SelectItem key={color} value={color}>
+                      <div className="flex items-center gap-2">
+                        <div className="w-3 h-3 rounded-full" style={{ backgroundColor: color.toLowerCase() }} />
+                        {color}
+                      </div>
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </div>
+
+            <div className="flex-1 min-w-[200px]">
+              <Label htmlFor="type-filter" className="text-sm mb-1 block">Occasion</Label>
+              <Select value={selectedType} onValueChange={setSelectedType}>
+                <SelectTrigger>
+                  <SelectValue placeholder="All Types" />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="all">All Occasions</SelectItem>
+                  {availableTypes.filter(type => type !== 'all').map(type => (
+                    <SelectItem key={type} value={type}>{type}</SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </div>
+
+            <div className="flex items-end">
+              <Button
+                variant="outline"
+                onClick={clearFilters}
+                className="h-10"
+                disabled={selectedCategory === 'all' && selectedColor === 'all' && selectedType === 'all'}
+              >
+                <X className="h-4 w-4 mr-2" />
+                Clear Filters
+              </Button>
+            </div>
+          </div>
+        </CardContent>
+      </Card>
+
+      {/* Wardrobe Items */}
+      {items.length === 0 ? (
+        <Card className="shadow-soft border-none">
+          <CardContent className="p-12 text-center">
+            <div className="mx-auto max-w-md">
+              <div className="h-24 w-24 mx-auto mb-6 rounded-full bg-gradient-to-br from-primary/20 to-primary/5 flex items-center justify-center">
+                <Plus className="h-12 w-12 text-primary" />
               </div>
-            </CardContent>
-          </Card>
-        ))}
-      </div>
+              <h3 className="text-xl font-semibold mb-2">Your wardrobe is empty</h3>
+              <p className="text-muted-foreground mb-6">
+                Start adding your clothing items to build your digital wardrobe. 
+                All items will be saved automatically and available whenever you login.
+              </p>
+              <Button 
+                className="bg-gradient-primary shadow-elegant"
+                onClick={() => setIsDialogOpen(true)}
+              >
+                <Plus className="h-4 w-4 mr-2" />
+                Add Your First Item
+              </Button>
+            </div>
+          </CardContent>
+        </Card>
+      ) : filteredItems.length === 0 ? (
+        <Card className="shadow-soft border-none">
+          <CardContent className="p-12 text-center">
+            <div className="mx-auto max-w-md">
+              <Filter className="h-12 w-12 mx-auto mb-4 text-muted-foreground" />
+              <h3 className="text-xl font-semibold mb-2">No items found</h3>
+              <p className="text-muted-foreground mb-6">
+                Try changing your filters or add new items to your wardrobe.
+              </p>
+              <Button variant="outline" onClick={clearFilters}>
+                Clear All Filters
+              </Button>
+            </div>
+          </CardContent>
+        </Card>
+      ) : viewMode === 'grid' ? (
+        <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 gap-4">
+          {filteredItems.map((item) => (
+            <Card key={item.id} className="shadow-soft hover:shadow-elegant transition-all duration-300 group overflow-hidden border-none">
+              <CardContent className="p-0">
+                <div className="relative">
+                  <img
+                    src={item.image}
+                    alt={item.name}
+                    className="w-full h-48 object-cover group-hover:scale-105 transition-transform duration-300"
+                  />
+                  <div className="absolute inset-0 bg-gradient-to-t from-black/60 via-transparent to-transparent opacity-0 group-hover:opacity-100 transition-opacity duration-300" />
+                  <div className="absolute top-2 right-2 flex gap-1">
+                    <Button
+                      variant="ghost"
+                      size="icon"
+                      className="bg-white/90 backdrop-blur-sm hover:bg-white h-8 w-8"
+                      onClick={() => toggleFavorite(item.id)}
+                    >
+                      <Heart className={`h-4 w-4 ${item.favorite ? 'fill-red-500 text-red-500' : ''}`} />
+                    </Button>
+                    <Button
+                      variant="ghost"
+                      size="icon"
+                      className="bg-white/90 backdrop-blur-sm hover:bg-destructive hover:text-white h-8 w-8"
+                      onClick={() => deleteItem(item.id)}
+                    >
+                      <Trash2 className="h-4 w-4" />
+                    </Button>
+                  </div>
+                  <div className="absolute bottom-0 left-0 right-0 p-3 bg-gradient-to-t from-black/80 to-transparent">
+                    <h3 className="font-medium text-white truncate">{item.name}</h3>
+                  </div>
+                </div>
+                <div className="p-3">
+                  <div className="flex flex-wrap gap-1 mb-2">
+                    <Badge variant="secondary" className="text-xs">
+                      {getCategoryLabel(item.category)}
+                    </Badge>
+                    {item.color && (
+                      <Badge variant="outline" className="text-xs">
+                        <div className="flex items-center gap-1">
+                          <div className="w-2 h-2 rounded-full" style={{ backgroundColor: item.color.toLowerCase() }} />
+                          {item.color}
+                        </div>
+                      </Badge>
+                    )}
+                    {item.type && (
+                      <Badge variant="outline" className="text-xs">
+                        {item.type}
+                      </Badge>
+                    )}
+                  </div>
+                  <p className="text-xs text-muted-foreground">
+                    Added {new Date(item.timestamp).toLocaleDateString()}
+                  </p>
+                </div>
+              </CardContent>
+            </Card>
+          ))}
+        </div>
+      ) : (
+        <div className="space-y-3">
+          {filteredItems.map((item) => (
+            <Card key={item.id} className="shadow-soft hover:shadow-elegant transition-shadow duration-300 border-none">
+              <CardContent className="p-4">
+                <div className="flex items-center gap-4">
+                  <div className="relative">
+                    <img
+                      src={item.image}
+                      alt={item.name}
+                      className="w-24 h-24 object-cover rounded-lg"
+                    />
+                    <Button
+                      variant="ghost"
+                      size="icon"
+                      className="absolute -top-1 -right-1 bg-white shadow-sm h-6 w-6"
+                      onClick={() => toggleFavorite(item.id)}
+                    >
+                      <Heart className={`h-3 w-3 ${item.favorite ? 'fill-red-500 text-red-500' : ''}`} />
+                    </Button>
+                  </div>
+                  <div className="flex-1">
+                    <div className="flex items-start justify-between">
+                      <div>
+                        <h3 className="font-semibold">{item.name}</h3>
+                        <div className="flex flex-wrap gap-1 mt-2">
+                          <Badge variant="secondary" className="text-xs">
+                            {getCategoryLabel(item.category)}
+                          </Badge>
+                          {item.color && (
+                            <Badge variant="outline" className="text-xs">
+                              <div className="flex items-center gap-1">
+                                <div className="w-2 h-2 rounded-full" style={{ backgroundColor: item.color.toLowerCase() }} />
+                                {item.color}
+                              </div>
+                            </Badge>
+                          )}
+                          {item.type && (
+                            <Badge variant="outline" className="text-xs">
+                              {item.type}
+                            </Badge>
+                          )}
+                        </div>
+                      </div>
+                      <div className="flex items-center gap-2">
+                        <Button
+                          variant="ghost"
+                          size="icon"
+                          className="h-8 w-8 text-destructive"
+                          onClick={() => deleteItem(item.id)}
+                        >
+                          <Trash2 className="h-4 w-4" />
+                        </Button>
+                      </div>
+                    </div>
+                    <p className="text-xs text-muted-foreground mt-2">
+                      Added on {new Date(item.timestamp).toLocaleDateString()}
+                    </p>
+                  </div>
+                </div>
+              </CardContent>
+            </Card>
+          ))}
+        </div>
+      )}
+
+      {/* Footer Info */}
+      {items.length > 0 && (
+        <div className="text-center text-sm text-muted-foreground pt-4 border-t">
+          <p>
+            You have {items.length} clothing items in your wardrobe. 
+            All items are automatically saved and will be available next time you login.
+          </p>
+        </div>
+      )}
     </div>
   );
 };

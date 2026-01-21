@@ -1,29 +1,40 @@
 import { Navigation } from '@/components/Navigation';
 import { WardrobeGrid } from '@/components/WardrobeGrid';
-import wardrobeHero from '@/assets/wardrobe-hero.jpg';
+import { useAuth } from '@/contexts/AuthContext';
 
 const Wardrobe = () => {
+  const { user } = useAuth();
+
+  if (!user) {
+    return (
+      <div className="min-h-screen bg-gradient-soft">
+        <Navigation />
+        <main className="md:ml-64 p-6 flex items-center justify-center">
+          <div className="text-center">
+            <h2 className="text-xl font-semibold mb-4">
+              Please log in to view your wardrobe
+            </h2>
+            <a href="#/login" className="text-blue-600 underline">
+              Go to Login
+            </a>
+          </div>
+        </main>
+      </div>
+    );
+  }
+
   return (
     <div className="min-h-screen bg-gradient-soft">
       <Navigation />
       <main className="md:ml-64 p-6">
         <div className="max-w-7xl mx-auto">
-          {/* Hero Section */}
-          <div className="relative rounded-2xl overflow-hidden shadow-elegant mb-8">
-            <img
-              src={wardrobeHero}
-              alt="Fashion wardrobe"
-              className="w-full h-48 object-cover"
-            />
-            <div className="absolute inset-0 bg-gradient-to-r from-primary/80 to-primary/40 flex items-center justify-center">
-              <div className="text-center text-primary-foreground">
-                <h1 className="text-3xl font-bold mb-2">My Wardrobe</h1>
-                <p className="text-lg opacity-90">
-                  Organize and manage your clothing collection
-                </p>
-              </div>
-            </div>
+          <div className="mb-8">
+            <h1 className="text-3xl font-bold mb-2">My Wardrobe</h1>
+            <p className="text-lg text-muted-foreground">
+              Organize and manage your clothing collection
+            </p>
           </div>
+
           <WardrobeGrid />
         </div>
       </main>
