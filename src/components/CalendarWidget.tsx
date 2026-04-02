@@ -4,7 +4,7 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Badge } from '@/components/ui/badge';
-import { Calendar, Plus, MapPin, Tag, Loader2, Trash2 } from 'lucide-react';
+import { Calendar, Plus, MapPin, Tag, Loader2, Trash2, Eye } from 'lucide-react';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from '@/components/ui/dialog';
 import { Textarea } from '@/components/ui/textarea';
 import { format, isSameDay, startOfMonth, endOfMonth, eachDayOfInterval, getDay } from 'date-fns';
@@ -18,6 +18,8 @@ interface CalendarEvent {
   description?: string;
   occasion?: string;
   isPublicHoliday?: boolean;
+  isOutfit?: boolean;
+  items?: any[];
 }
 
 const eventTypeColors = {
@@ -79,8 +81,9 @@ export const CalendarWidget = () => {
     occasion: '',
   });
   const [loading, setLoading] = useState(true);
+  const [viewOutfit, setViewOutfit] = useState<CalendarEvent | null>(null);
 
-  // Fetch holidays on component mount
+  // Fetch holidays and scheduled outfits on component mount
   useEffect(() => {
     const fetchData = async () => {
       setLoading(true);
@@ -89,8 +92,29 @@ export const CalendarWidget = () => {
         const apiEvents = await fetchHolidays(currentDate.getFullYear());
         const holidayEvents = convertApiEventsToCalendarEvents(apiEvents);
         
-        // Combine with any existing user events (if you want to persist them)
-        setEvents(prevEvents => [...prevEvents, ...holidayEvents]);
+        // Fetch Scheduled Outfits from backend
+        let dbEvents: CalendarEvent[] = [];
+        try {
+            const res = await fetch('http://localhost:3000/api/calendar/scheduled');
+            if (res.ok) {
+                const data = await res.json();
+                dbEvents = data.map((item: any) => ({
+                    id: item.id,
+                    title: `👕 ${item.title || 'Scheduled Outfit'}`,
+                    date: new Date(item.date),
+                    type: 'casual',
+                    occasion: item.occasion || 'Scheduled Wardrobe',
+                    isPublicHoliday: false,
+                    isOutfit: true,
+                    items: item.items
+                }));
+            }
+        } catch (err) {
+            console.error('Error fetching db outfits', err);
+        }
+        
+        // Combine all events
+        setEvents([...holidayEvents, ...dbEvents]);
       } catch (error) {
         console.error('Error fetching calendar data:', error);
       } finally {
@@ -128,12 +152,31 @@ export const CalendarWidget = () => {
     }
   };
 
-  const deleteEvent = (eventId: string) => {
+  const deleteEvent = async (eventId: string) => {
+    const eventToDelete = events.find(e => e.id === eventId);
+    if (!eventToDelete) return;
+
+    if (eventToDelete.isOutfit) {
+        try {
+            await fetch(`http://localhost:3000/api/calendar/scheduled/${eventId}`, {
+                method: 'DELETE'
+            });
+        } catch (err) {
+            console.error('Failed to delete outfit block from backend');
+        }
+    }
     setEvents(events.filter(event => event.id !== eventId));
   };
 
   const today = new Date();
   const todaysEvents = getEventsForDate(today);
+
+  const todayStart = new Date();
+  todayStart.setHours(0, 0, 0, 0);
+
+  const upcomingOutfits = events
+    .filter(event => event.isOutfit && event.date > todayStart)
+    .sort((a, b) => a.date.getTime() - b.date.getTime());
 
   if (loading) {
     return (
@@ -401,6 +444,79 @@ export const CalendarWidget = () => {
           </div>
         </CardContent>
       </Card>
+
+      {upcomingOutfits.length > 0 && (
+        <Card className="card-elegant mt-6">
+          <CardHeader>
+            <CardTitle>Upcoming Planned Outfits</CardTitle>
+          </CardHeader>
+          <CardContent>
+            <div className="space-y-4">
+              {upcomingOutfits.map((outfit) => (
+                <div key={outfit.id} className="flex items-center justify-between p-3 bg-card rounded-lg shadow-soft border">
+                  <div className="flex items-center gap-4">
+                    <Badge variant="default" className="text-sm px-3 py-1 bg-primary text-primary-foreground">
+                      {format(outfit.date, 'd MMMM')}
+                    </Badge>
+                  </div>
+                  <div className="flex flex-col flex-1 pl-4">
+                    <span className="font-semibold text-lg">{outfit.title.replace('👕 ', '')}</span>
+                    {outfit.items && outfit.items.length > 0 && (
+                      <div className="flex gap-2 mt-2">
+                        {outfit.items.map(item => (
+                          <img key={item.id} src={`http://localhost:3000${item.image_url}`} alt={item.name} className="w-10 h-10 rounded-lg border shadow-sm object-cover bg-white" title={item.name} />
+                        ))}
+                      </div>
+                    )}
+                  </div>
+                  <div className="flex items-center gap-2">
+                    {outfit.occasion && (
+                      <Badge variant="outline">{outfit.occasion}</Badge>
+                    )}
+                    <Button variant="ghost" size="icon" onClick={() => setViewOutfit(outfit)}>
+                      <Eye className="h-4 w-4" />
+                    </Button>
+                    <Button variant="ghost" size="icon" onClick={() => handleDeleteEvent(outfit.id)} className="text-destructive hover:text-destructive hover:bg-destructive/10">
+                      <Trash2 className="h-4 w-4" />
+                    </Button>
+                  </div>
+                </div>
+              ))}
+            </div>
+          </CardContent>
+        </Card>
+      )}
+
+      {/* View Outfit Dialog */}
+      <Dialog open={!!viewOutfit} onOpenChange={(open) => !open && setViewOutfit(null)}>
+        <DialogContent className="max-w-md">
+          <DialogHeader>
+            <DialogTitle>Outfit Details</DialogTitle>
+          </DialogHeader>
+          <div className="space-y-4 py-4">
+            <h3 className="font-semibold text-center text-lg">{viewOutfit?.title?.replace('👕 ', '')}</h3>
+            {viewOutfit?.occasion && (
+                <div className="text-center text-sm text-muted-foreground pb-2">
+                    Occasion: {viewOutfit.occasion}
+                </div>
+            )}
+            <div className="grid grid-cols-2 gap-4 place-items-center">
+                {viewOutfit?.items?.map((item, idx) => (
+                    <div key={idx} className="flex flex-col items-center">
+                        <div className="w-32 h-32 rounded-lg overflow-hidden border shadow-sm mb-2">
+                            <img src={`http://localhost:3000${item.image_url}`} alt={item.name} className="w-full h-full object-cover" />
+                        </div>
+                        <span className="text-sm font-medium">{item.name}</span>
+                        <span className="text-xs text-muted-foreground">{item.category}</span>
+                    </div>
+                ))}
+            </div>
+            {(!viewOutfit?.items || viewOutfit.items.length === 0) && (
+                <p className="text-center text-muted-foreground">No pieces found in this outfit.</p>
+            )}
+          </div>
+        </DialogContent>
+      </Dialog>
     </div>
   );
 };

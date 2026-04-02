@@ -8,7 +8,7 @@ import { weatherService, WeatherData } from '@/services/weatherService';
 interface WardrobeItem {
   id: string;
   name: string;
-  image: string;
+  image_url: string;
   category: string;
   color: string;
   season: string;
@@ -144,7 +144,7 @@ export const OutfitSuggestions = ({ weather, occasion, wardrobeItems = [] }: Out
               <div key={index} className="text-center">
                 <div className="aspect-square bg-gradient-accent rounded-lg mb-2 flex items-center justify-center overflow-hidden">
                   <img
-                    src={item.image || '/placeholder.svg'}
+                    src={item.image_url ? `http://localhost:3000${item.image_url}` : '/placeholder.svg'}
                     alt={item.name}
                     className="w-full h-full object-cover"
                   />

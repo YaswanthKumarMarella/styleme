@@ -49,10 +49,11 @@ const clothingTypes = [
 interface WardrobeItem {
   id: string;
   name: string;
-  image: string;
+  image_url: string;
   category: string;
   color: string;
-  type: string;
+  season: string;
+  gender?: string;
   favorite: boolean;
   timestamp: number;
 }
@@ -68,18 +69,22 @@ export const WardrobeGrid = () => {
     category: '',
     color: '',
     type: '',
-    image: '',
+    gender: 'Unisex',
   });
+  const [selectedFile, setSelectedFile] = useState<File | null>(null);
+  const [imagePreview, setImagePreview] = useState<string>('');
   const [isLoading, setIsLoading] = useState(true);
+  const [isUploading, setIsUploading] = useState(false);
   const [isDialogOpen, setIsDialogOpen] = useState(false);
 
-  // Load wardrobe items from localStorage
+  // Load wardrobe items from API
   useEffect(() => {
-    const loadWardrobeData = () => {
+    const loadWardrobeData = async () => {
       try {
-        const savedItems = localStorage.getItem('wardrobeItems');
-        if (savedItems) {
-          setItems(JSON.parse(savedItems));
+        const res = await fetch('http://localhost:3000/api/wardrobe');
+        if (res.ok) {
+           const data = await res.json();
+           setItems(data);
         }
       } catch (error) {
         console.error('Error loading wardrobe data:', error);
@@ -91,83 +96,105 @@ export const WardrobeGrid = () => {
     loadWardrobeData();
   }, []);
 
-  // Save items to localStorage
-  useEffect(() => {
-    if (!isLoading) {
-      localStorage.setItem('wardrobeItems', JSON.stringify(items));
-    }
-  }, [items, isLoading]);
-
   // Filter items based on selected filters
   const filteredItems = items.filter(item => {
     const categoryMatch = selectedCategory === 'all' || item.category === selectedCategory;
     const colorMatch = selectedColor === 'all' || item.color === selectedColor;
-    const typeMatch = selectedType === 'all' || item.type === selectedType;
+    const typeMatch = selectedType === 'all' || item.season === selectedType;
     return categoryMatch && colorMatch && typeMatch;
   });
 
   // Get unique colors and types from items for filter dropdowns
   const availableColors = ['all', ...Array.from(new Set(items.map(item => item.color)))];
-  const availableTypes = ['all', ...Array.from(new Set(items.map(item => item.type)))];
+  const availableTypes = ['all', ...Array.from(new Set(items.map(item => item.season)))];
 
-  const toggleFavorite = (id: string) => {
-    const updatedItems = items.map(item => 
-      item.id === id ? { ...item, favorite: !item.favorite } : item
-    );
-    setItems(updatedItems);
+  const toggleFavorite = async (id: string) => {
+    const item = items.find(i => i.id === id);
+    if (!item) return;
+    
+    try {
+        await fetch(`http://localhost:3000/api/wardrobe/${id}/favorite`, {
+            method: 'PUT',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ favorite: !item.favorite })
+        });
+        const updatedItems = items.map(i => i.id === id ? { ...i, favorite: !i.favorite } : i);
+        setItems(updatedItems);
+    } catch (e) {
+        console.error("Failed to toggle favorite");
+    }
   };
 
-  const deleteItem = (id: string) => {
+  const deleteItem = async (id: string) => {
     if (window.confirm('Are you sure you want to delete this item?')) {
-      const updatedItems = items.filter(item => item.id !== id);
-      setItems(updatedItems);
+      try {
+          await fetch(`http://localhost:3000/api/wardrobe/${id}`, { method: 'DELETE' });
+          const updatedItems = items.filter(item => item.id !== id);
+          setItems(updatedItems);
+      } catch (e) {
+          console.error("Failed to delete item");
+      }
     }
   };
 
   const handleImageUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (file) {
-      // Check file size (max 5MB)
       if (file.size > 5 * 1024 * 1024) {
         alert('File size should be less than 5MB');
         return;
       }
+      setSelectedFile(file);
       
       const reader = new FileReader();
       reader.onload = (e) => {
-        setNewItem(prev => ({ ...prev, image: e.target?.result as string }));
+        setImagePreview(e.target?.result as string);
       };
       reader.readAsDataURL(file);
     }
   };
 
-  const addItem = () => {
-    if (!newItem.name.trim()) {
-      alert('Please enter item name');
-      return;
-    }
-    if (!newItem.category) {
-      alert('Please select a category');
-      return;
-    }
-    if (!newItem.image) {
-      alert('Please upload an image');
+  const addItem = async () => {
+    if (!newItem.name.trim() || !selectedFile) {
+      alert('Please complete all requires fields including an image.');
       return;
     }
 
-    const item: WardrobeItem = {
-      id: Date.now().toString(),
-      ...newItem,
-      favorite: false,
-      timestamp: Date.now(),
-    };
-    
-    const updatedItems = [...items, item];
-    setItems(updatedItems);
-    
-    // Reset form
-    setNewItem({ name: '', category: '', color: '', type: '', image: '' });
-    setIsDialogOpen(false);
+    setIsUploading(true);
+    const formData = new FormData();
+    formData.append('image', selectedFile);
+    formData.append('name', newItem.name);
+    // Let the AI map the custom selected category to the proper High-Level one if it needs to, 
+    // or let the MobileNet do it. For now, we will let MobileNet pick and ignore custom category.
+    // However, we still pass color & season
+    formData.append('color', newItem.color);
+    formData.append('season', newItem.type);
+    formData.append('gender', newItem.gender);
+
+    try {
+        const res = await fetch('http://localhost:3000/api/wardrobe/upload', {
+            method: 'POST',
+            body: formData
+        });
+        if (res.ok) {
+            const data = await res.json();
+            setItems([...items, data.item]);
+            
+            // Reset form
+            setNewItem({ name: '', category: '', color: '', type: '', gender: 'Unisex' });
+            setSelectedFile(null);
+            setImagePreview('');
+            setIsDialogOpen(false);
+            alert(`Item ${data.item.name} automatically classified as ${data.item.category}!`);
+        } else {
+            alert('Failed to add item');
+        }
+    } catch (e) {
+        console.error('Error uploading:', e);
+        alert('Upload Error');
+    } finally {
+        setIsUploading(false);
+    }
   };
 
   const clearFilters = () => {
@@ -342,12 +369,29 @@ export const WardrobeGrid = () => {
                     </div>
 
                     <div>
+                      <Label htmlFor="gender">Gender</Label>
+                      <Select
+                        value={newItem.gender}
+                        onValueChange={(value) => setNewItem(prev => ({ ...prev, gender: value }))}
+                      >
+                        <SelectTrigger>
+                          <SelectValue placeholder="Select gender" />
+                        </SelectTrigger>
+                        <SelectContent>
+                          <SelectItem value="Men">Men</SelectItem>
+                          <SelectItem value="Women">Women</SelectItem>
+                          <SelectItem value="Unisex">Unisex</SelectItem>
+                        </SelectContent>
+                      </Select>
+                    </div>
+
+                    <div>
                       <Label htmlFor="image">Upload Image *</Label>
                       <div className="mt-2">
-                        {newItem.image ? (
+                        {imagePreview ? (
                           <div className="relative">
                             <img
-                              src={newItem.image}
+                              src={imagePreview}
                               alt="Preview"
                               className="w-full h-48 object-cover rounded-md border"
                             />
@@ -356,7 +400,10 @@ export const WardrobeGrid = () => {
                               variant="destructive"
                               size="sm"
                               className="absolute top-2 right-2"
-                              onClick={() => setNewItem(prev => ({ ...prev, image: '' }))}
+                              onClick={() => {
+                                  setImagePreview('');
+                                  setSelectedFile(null);
+                              }}
                             >
                               <X className="h-4 w-4" />
                             </Button>
@@ -394,9 +441,9 @@ export const WardrobeGrid = () => {
                     <Button 
                       onClick={addItem} 
                       className="w-full bg-gradient-primary"
-                      disabled={!newItem.name.trim() || !newItem.category || !newItem.image}
+                      disabled={!newItem.name.trim() || !selectedFile || isUploading}
                     >
-                      Add to Wardrobe
+                      {isUploading ? 'Classifying AI...' : 'Add to Wardrobe'}
                     </Button>
                   </div>
                 </DialogContent>
@@ -516,7 +563,7 @@ export const WardrobeGrid = () => {
               <CardContent className="p-0">
                 <div className="relative">
                   <img
-                    src={item.image}
+                    src={"http://localhost:3000" + item.image_url}
                     alt={item.name}
                     className="w-full h-48 object-cover group-hover:scale-105 transition-transform duration-300"
                   />
@@ -528,7 +575,7 @@ export const WardrobeGrid = () => {
                       className="bg-white/90 backdrop-blur-sm hover:bg-white h-8 w-8"
                       onClick={() => toggleFavorite(item.id)}
                     >
-                      <Heart className={`h-4 w-4 ${item.favorite ? 'fill-red-500 text-red-500' : ''}`} />
+                      <Heart className={"h-4 w-4 " + (item.favorite ? "fill-red-500 text-red-500" : "")} />
                     </Button>
                     <Button
                       variant="ghost"
@@ -556,14 +603,14 @@ export const WardrobeGrid = () => {
                         </div>
                       </Badge>
                     )}
-                    {item.type && (
+                    {item.season && (
                       <Badge variant="outline" className="text-xs">
-                        {item.type}
+                        {item.season}
                       </Badge>
                     )}
                   </div>
                   <p className="text-xs text-muted-foreground">
-                    Added {new Date(item.timestamp).toLocaleDateString()}
+                    Added {item.timestamp ? new Date(item.timestamp).toLocaleDateString() : 'Just now'}
                   </p>
                 </div>
               </CardContent>
@@ -571,25 +618,17 @@ export const WardrobeGrid = () => {
           ))}
         </div>
       ) : (
-        <div className="space-y-3">
+        <div className="space-y-4">
           {filteredItems.map((item) => (
-            <Card key={item.id} className="shadow-soft hover:shadow-elegant transition-shadow duration-300 border-none">
+            <Card key={item.id} className="shadow-soft hover:shadow-elegant transition-all duration-300 border-none">
               <CardContent className="p-4">
                 <div className="flex items-center gap-4">
                   <div className="relative">
                     <img
-                      src={item.image}
+                      src={"http://localhost:3000" + item.image_url}
                       alt={item.name}
                       className="w-24 h-24 object-cover rounded-lg"
                     />
-                    <Button
-                      variant="ghost"
-                      size="icon"
-                      className="absolute -top-1 -right-1 bg-white shadow-sm h-6 w-6"
-                      onClick={() => toggleFavorite(item.id)}
-                    >
-                      <Heart className={`h-3 w-3 ${item.favorite ? 'fill-red-500 text-red-500' : ''}`} />
-                    </Button>
                   </div>
                   <div className="flex-1">
                     <div className="flex items-start justify-between">
@@ -607,9 +646,9 @@ export const WardrobeGrid = () => {
                               </div>
                             </Badge>
                           )}
-                          {item.type && (
+                          {item.season && (
                             <Badge variant="outline" className="text-xs">
-                              {item.type}
+                              {item.season}
                             </Badge>
                           )}
                         </div>
@@ -626,7 +665,7 @@ export const WardrobeGrid = () => {
                       </div>
                     </div>
                     <p className="text-xs text-muted-foreground mt-2">
-                      Added on {new Date(item.timestamp).toLocaleDateString()}
+                      Added on {item.timestamp ? new Date(item.timestamp).toLocaleDateString() : 'Just now'}
                     </p>
                   </div>
                 </div>

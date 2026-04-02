@@ -42,6 +42,7 @@ const mockWardrobeItems = [
 
 const Index = () => {
   const [weather, setWeather] = useState<WeatherData | null>(null);
+  const [wardrobeItems, setWardrobeItems] = useState<any[]>([]);
 
   useEffect(() => {
     const fetchWeather = async () => {
@@ -53,8 +54,19 @@ const Index = () => {
         console.error('Failed to fetch weather:', error);
       }
     };
+    
+    const fetchWardrobe = async () => {
+      try {
+        const res = await fetch('http://localhost:3000/api/wardrobe');
+        if (res.ok) {
+           const data = await res.json();
+           setWardrobeItems(data);
+        }
+      } catch (err) {}
+    };
 
     fetchWeather();
+    fetchWardrobe();
   }, []);
 
   const quickStats = [
@@ -126,7 +138,7 @@ const Index = () => {
               <section>
                 <OutfitSuggestions 
                   weather={weather} 
-                  wardrobeItems={mockWardrobeItems}
+                  wardrobeItems={wardrobeItems.length > 0 ? wardrobeItems : mockWardrobeItems}
                 />
               </section>
 
