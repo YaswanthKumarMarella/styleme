@@ -43,6 +43,7 @@ const mockWardrobeItems = [
 const Index = () => {
   const [weather, setWeather] = useState<WeatherData | null>(null);
   const [wardrobeItems, setWardrobeItems] = useState<any[]>([]);
+  const [scheduledOutfits, setScheduledOutfits] = useState<any[]>([]);
 
   useEffect(() => {
     const fetchWeather = async () => {
@@ -57,7 +58,7 @@ const Index = () => {
     
     const fetchWardrobe = async () => {
       try {
-        const res = await fetch('http://localhost:3000/api/wardrobe');
+        const res = await fetch('/api/wardrobe');
         if (res.ok) {
            const data = await res.json();
            setWardrobeItems(data);
@@ -65,15 +66,38 @@ const Index = () => {
       } catch (err) {}
     };
 
+    const fetchScheduled = async () => {
+      try {
+        const res = await fetch('/api/calendar/scheduled');
+        if (res.ok) {
+           const data = await res.json();
+           setScheduledOutfits(data);
+        }
+      } catch (err) {}
+    };
+
     fetchWeather();
     fetchWardrobe();
+    fetchScheduled();
   }, []);
 
   const quickStats = [
-    { label: 'Wardrobe Items', value: '127', icon: Shirt },
-    { label: 'Saved Outfits', value: '24', icon: Palette },
-    { label: 'Upcoming Events', value: '3', icon: Calendar },
+    { label: 'Wardrobe Items', value: wardrobeItems.length.toString(), icon: Shirt },
+    { label: 'Saved Outfits', value: wardrobeItems.filter(i => i.favorite).length.toString(), icon: Palette },
+    { label: 'Upcoming Events', value: scheduledOutfits.length.toString(), icon: Calendar },
   ];
+
+  const getWeatherMessage = () => {
+    if (!weather) return "";
+    const temp = weather.main.temp;
+    if (temp > 28) return "🔥 Hot day! Wear light, breathable clothes.";
+    if (temp > 20) return "☀️ Warm and pleasant weather - perfect for your favorite casual looks!";
+    if (temp > 10) return "❄️ Cool weather - perfect for layered looks!";
+    return "🥶 Cold weather! Don't forget your jacket and warm layers.";
+  };
+
+  const latestItem = wardrobeItems.length > 0 ? wardrobeItems[wardrobeItems.length - 1] : null;
+  const latestEvent = scheduledOutfits.length > 0 ? scheduledOutfits[scheduledOutfits.length - 1] : null;
 
   return (
     <div className="min-h-screen bg-gradient-soft">
@@ -138,7 +162,7 @@ const Index = () => {
               <section>
                 <OutfitSuggestions 
                   weather={weather} 
-                  wardrobeItems={wardrobeItems.length > 0 ? wardrobeItems : mockWardrobeItems}
+                  wardrobeItems={wardrobeItems}
                 />
               </section>
 
@@ -155,27 +179,29 @@ const Index = () => {
                   </CardHeader>
                   <CardContent>
                     <div className="space-y-4">
-                      <div className="flex items-center justify-between p-3 bg-card rounded-lg shadow-soft">
-                        <div>
-                          <p className="font-medium">Added "Summer Dress" to wardrobe</p>
-                          <p className="text-sm text-muted-foreground">2 hours ago</p>
+                      {latestItem ? (
+                        <div className="flex items-center justify-between p-3 bg-card rounded-lg shadow-soft">
+                          <div>
+                            <p className="font-medium">Added "{latestItem.name}" to wardrobe</p>
+                            <p className="text-sm text-muted-foreground">Recently</p>
+                          </div>
+                          <Badge variant="secondary">New Item</Badge>
                         </div>
-                        <Badge variant="secondary">New Item</Badge>
-                      </div>
-                      <div className="flex items-center justify-between p-3 bg-card rounded-lg shadow-soft">
-                        <div>
-                          <p className="font-medium">Created "Business Casual" outfit</p>
-                          <p className="text-sm text-muted-foreground">1 day ago</p>
+                      ) : (
+                        <div className="text-sm text-muted-foreground p-2">No recent wardrobe items.</div>
+                      )}
+                      
+                      {latestEvent ? (
+                        <div className="flex items-center justify-between p-3 bg-card rounded-lg shadow-soft">
+                          <div>
+                            <p className="font-medium">Scheduled "{latestEvent.title}" event</p>
+                            <p className="text-sm text-muted-foreground">Recently</p>
+                          </div>
+                          <Badge variant="secondary">Event</Badge>
                         </div>
-                        <Badge variant="secondary">Outfit</Badge>
-                      </div>
-                      <div className="flex items-center justify-between p-3 bg-card rounded-lg shadow-soft">
-                        <div>
-                          <p className="font-medium">Scheduled "Date Night" event</p>
-                          <p className="text-sm text-muted-foreground">3 days ago</p>
-                        </div>
-                        <Badge variant="secondary">Event</Badge>
-                      </div>
+                      ) : (
+                        <div className="text-sm text-muted-foreground p-2">No recent scheduled events.</div>
+                      )}
                     </div>
                   </CardContent>
                 </Card>
@@ -247,7 +273,7 @@ const Index = () => {
                         </div>
                         <div className="p-3 bg-primary/10 rounded-lg mt-4">
                           <p className="text-sm text-primary font-medium">
-                            ❄️ Cool and calm weather - perfect for layered looks!
+                            {getWeatherMessage()}
                           </p>
                         </div>
                       </div>

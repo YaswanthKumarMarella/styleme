@@ -95,7 +95,7 @@ export const CalendarWidget = () => {
         // Fetch Scheduled Outfits from backend
         let dbEvents: CalendarEvent[] = [];
         try {
-            const res = await fetch('http://localhost:3000/api/calendar/scheduled');
+            const res = await fetch('/api/calendar/scheduled');
             if (res.ok) {
                 const data = await res.json();
                 dbEvents = data.map((item: any) => ({
@@ -158,7 +158,7 @@ export const CalendarWidget = () => {
 
     if (eventToDelete.isOutfit) {
         try {
-            await fetch(`http://localhost:3000/api/calendar/scheduled/${eventId}`, {
+            await fetch(`/api/calendar/scheduled/${eventId}`, {
                 method: 'DELETE'
             });
         } catch (err) {
@@ -215,6 +215,13 @@ export const CalendarWidget = () => {
                         <Tag className="h-3 w-3" />
                         {event.occasion}
                       </p>
+                    )}
+                    {event.items && event.items.length > 0 && (
+                      <div className="flex gap-2 mt-2">
+                        {event.items.map(item => (
+                          <img key={item.id} src={`${item.image_url}`} alt={item.name} className="w-10 h-10 rounded-lg border shadow-sm object-cover bg-white" title={item.name} />
+                        ))}
+                      </div>
                     )}
                   </div>
                   <Badge className={eventTypeColors[event.type]}>
@@ -464,7 +471,7 @@ export const CalendarWidget = () => {
                     {outfit.items && outfit.items.length > 0 && (
                       <div className="flex gap-2 mt-2">
                         {outfit.items.map(item => (
-                          <img key={item.id} src={`http://localhost:3000${item.image_url}`} alt={item.name} className="w-10 h-10 rounded-lg border shadow-sm object-cover bg-white" title={item.name} />
+                          <img key={item.id} src={`${item.image_url}`} alt={item.name} className="w-10 h-10 rounded-lg border shadow-sm object-cover bg-white" title={item.name} />
                         ))}
                       </div>
                     )}
@@ -504,7 +511,7 @@ export const CalendarWidget = () => {
                 {viewOutfit?.items?.map((item, idx) => (
                     <div key={idx} className="flex flex-col items-center">
                         <div className="w-32 h-32 rounded-lg overflow-hidden border shadow-sm mb-2">
-                            <img src={`http://localhost:3000${item.image_url}`} alt={item.name} className="w-full h-full object-cover" />
+                            <img src={`${item.image_url}`} alt={item.name} className="w-full h-full object-cover" />
                         </div>
                         <span className="text-sm font-medium">{item.name}</span>
                         <span className="text-xs text-muted-foreground">{item.category}</span>

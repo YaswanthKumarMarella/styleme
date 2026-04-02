@@ -29,6 +29,7 @@ const clothingCategories = [
   { value: 'skirt', label: 'Skirt' },
   { value: 'gown', label: 'Gown' },
   { value: 'traditional', label: 'Traditional Wear' },
+  { value: 'raincoat', label: 'Raincoat' },
   { value: 'shoes', label: 'Shoes' },
   { value: 'accessories', label: 'Accessories' }
 ];
@@ -81,7 +82,7 @@ export const WardrobeGrid = () => {
   useEffect(() => {
     const loadWardrobeData = async () => {
       try {
-        const res = await fetch('http://localhost:3000/api/wardrobe');
+        const res = await fetch('/api/wardrobe');
         if (res.ok) {
            const data = await res.json();
            setItems(data);
@@ -113,7 +114,7 @@ export const WardrobeGrid = () => {
     if (!item) return;
     
     try {
-        await fetch(`http://localhost:3000/api/wardrobe/${id}/favorite`, {
+        await fetch(`/api/wardrobe/${id}/favorite`, {
             method: 'PUT',
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify({ favorite: !item.favorite })
@@ -128,7 +129,7 @@ export const WardrobeGrid = () => {
   const deleteItem = async (id: string) => {
     if (window.confirm('Are you sure you want to delete this item?')) {
       try {
-          await fetch(`http://localhost:3000/api/wardrobe/${id}`, { method: 'DELETE' });
+          await fetch(`/api/wardrobe/${id}`, { method: 'DELETE' });
           const updatedItems = items.filter(item => item.id !== id);
           setItems(updatedItems);
       } catch (e) {
@@ -164,15 +165,15 @@ export const WardrobeGrid = () => {
     const formData = new FormData();
     formData.append('image', selectedFile);
     formData.append('name', newItem.name);
-    // Let the AI map the custom selected category to the proper High-Level one if it needs to, 
-    // or let the MobileNet do it. For now, we will let MobileNet pick and ignore custom category.
-    // However, we still pass color & season
+    if (newItem.category) {
+        formData.append('category', newItem.category);
+    }
     formData.append('color', newItem.color);
     formData.append('season', newItem.type);
     formData.append('gender', newItem.gender);
 
     try {
-        const res = await fetch('http://localhost:3000/api/wardrobe/upload', {
+        const res = await fetch('/api/wardrobe/upload', {
             method: 'POST',
             body: formData
         });
@@ -185,7 +186,12 @@ export const WardrobeGrid = () => {
             setSelectedFile(null);
             setImagePreview('');
             setIsDialogOpen(false);
-            alert(`Item ${data.item.name} automatically classified as ${data.item.category}!`);
+            
+            if (newItem.category) {
+                alert(`Successfully added ${data.item.name} to wardrobe!`);
+            } else {
+                alert(`Item ${data.item.name} automatically classified as ${data.item.category}!`);
+            }
         } else {
             alert('Failed to add item');
         }
@@ -476,10 +482,10 @@ export const WardrobeGrid = () => {
                 </SelectTrigger>
                 <SelectContent>
                   <SelectItem value="all">All Colors</SelectItem>
-                  {availableColors.filter(color => color !== 'all').map(color => (
+                  {availableColors.filter(color => color && color !== 'all').map(color => (
                     <SelectItem key={color} value={color}>
                       <div className="flex items-center gap-2">
-                        <div className="w-3 h-3 rounded-full" style={{ backgroundColor: color.toLowerCase() }} />
+                        <div className="w-3 h-3 rounded-full" style={{ backgroundColor: color ? color.toLowerCase() : 'transparent' }} />
                         {color}
                       </div>
                     </SelectItem>
@@ -496,7 +502,7 @@ export const WardrobeGrid = () => {
                 </SelectTrigger>
                 <SelectContent>
                   <SelectItem value="all">All Occasions</SelectItem>
-                  {availableTypes.filter(type => type !== 'all').map(type => (
+                  {availableTypes.filter(type => type && type !== 'all').map(type => (
                     <SelectItem key={type} value={type}>{type}</SelectItem>
                   ))}
                 </SelectContent>
@@ -563,7 +569,7 @@ export const WardrobeGrid = () => {
               <CardContent className="p-0">
                 <div className="relative">
                   <img
-                    src={"http://localhost:3000" + item.image_url}
+                    src={"" + item.image_url}
                     alt={item.name}
                     className="w-full h-48 object-cover group-hover:scale-105 transition-transform duration-300"
                   />
@@ -608,6 +614,11 @@ export const WardrobeGrid = () => {
                         {item.season}
                       </Badge>
                     )}
+                    {item.gender && item.gender !== 'Unisex' && (
+                      <Badge variant="outline" className="text-xs mt-1">
+                        {item.gender}
+                      </Badge>
+                    )}
                   </div>
                   <p className="text-xs text-muted-foreground">
                     Added {item.timestamp ? new Date(item.timestamp).toLocaleDateString() : 'Just now'}
@@ -625,7 +636,7 @@ export const WardrobeGrid = () => {
                 <div className="flex items-center gap-4">
                   <div className="relative">
                     <img
-                      src={"http://localhost:3000" + item.image_url}
+                      src={"" + item.image_url}
                       alt={item.name}
                       className="w-24 h-24 object-cover rounded-lg"
                     />
@@ -649,6 +660,11 @@ export const WardrobeGrid = () => {
                           {item.season && (
                             <Badge variant="outline" className="text-xs">
                               {item.season}
+                            </Badge>
+                          )}
+                          {item.gender && item.gender !== 'Unisex' && (
+                            <Badge variant="outline" className="text-xs mt-1">
+                              {item.gender}
                             </Badge>
                           )}
                         </div>

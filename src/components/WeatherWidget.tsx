@@ -1,16 +1,23 @@
 import { useEffect, useState } from 'react';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
-import { Loader2, MapPin, Thermometer, Droplets, Wind, RefreshCw, Navigation, Satellite } from 'lucide-react';
+import { Loader2, MapPin, Thermometer, Droplets, Wind, RefreshCw, Navigation, Satellite, Search } from 'lucide-react';
 import { weatherService, WeatherData } from '@/services/weatherService';
 import weatherIcons from '@/assets/weather-icons.jpg';
 import { Button } from '@/components/ui/button';
+import { Input } from '@/components/ui/input';
 
-export const WeatherWidget = () => {
+interface WeatherWidgetProps {
+  onWeatherChange?: (weather: WeatherData) => void;
+}
+
+export const WeatherWidget = ({ onWeatherChange }: WeatherWidgetProps = {}) => {
   const [weather, setWeather] = useState<WeatherData | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [retryCount, setRetryCount] = useState(0);
-  const [locationSource, setLocationSource] = useState<'browser' | 'ip' | 'fallback'>('browser');
+  const [locationSource, setLocationSource] = useState<'browser' | 'ip' | 'fallback' | 'manual'>('browser');
+  const [isSearching, setIsSearching] = useState(false);
+  const [searchQuery, setSearchQuery] = useState('');
 
   const fetchWeather = async (useFallback = false) => {
     try {
@@ -45,6 +52,7 @@ export const WeatherWidget = () => {
       }
       
       setWeather(weatherData);
+      if(onWeatherChange) onWeatherChange(weatherData);
     } catch (err) {
       console.error('Weather fetch error:', err);
       
@@ -66,6 +74,24 @@ export const WeatherWidget = () => {
   const handleRetry = () => {
     setRetryCount(0);
     fetchWeather();
+  };
+
+  const handleSearch = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!searchQuery.trim()) return;
+    try {
+      setLoading(true);
+      setError(null);
+      const weatherData = await weatherService.getWeatherByCity(searchQuery);
+      setWeather(weatherData);
+      if(onWeatherChange) onWeatherChange(weatherData);
+      setLocationSource('manual');
+      setIsSearching(false);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'City not found');
+    } finally {
+      setLoading(false);
+    }
   };
 
   if (loading) {
@@ -121,26 +147,46 @@ export const WeatherWidget = () => {
       case 'browser': return 'Your precise location';
       case 'ip': return 'Your approximate location';
       case 'fallback': return 'Default location (London)';
+      case 'manual': return 'Manual Search Location';
       default: return 'Your location';
     }
   };
 
   return (
-    <Card className="bg-gradient-primary shadow-elegant relative overflow-hidden">
+    <Card className="bg-gradient-primary shadow-elegant relative overflow-hidden flex-shrink-0">
       <div className="absolute top-2 right-2 opacity-20">
         <img src={weatherIcons} alt="Weather icons" className="h-16 w-16 object-cover rounded" />
       </div>
       
       <CardHeader className="pb-3">
-        <CardTitle className="text-primary-foreground flex items-center gap-2">
-          <MapPin className="h-5 w-5" />
-          {locationName}
-          {country && `, ${country}`}
-        </CardTitle>
-        <div className="flex items-center gap-1 text-xs text-primary-foreground/60">
-          <Satellite className="h-3 w-3" />
-          <span>{getLocationSourceText()}</span>
+        <div className="flex justify-between items-start z-10 relative">
+          <div>
+            <CardTitle className="text-primary-foreground flex items-center gap-2">
+              <MapPin className="h-5 w-5" />
+              {locationName}
+              {country && `, ${country}`}
+            </CardTitle>
+            <div className="flex items-center gap-1 text-xs text-primary-foreground/60 mt-1">
+              <Satellite className="h-3 w-3" />
+              <span>{getLocationSourceText()}</span>
+            </div>
+          </div>
+          <Button variant="ghost" size="icon" className="text-white hover:bg-white/20 h-8 w-8" onClick={() => setIsSearching(!isSearching)}>
+            <Search className="h-4 w-4" />
+          </Button>
         </div>
+        
+        {isSearching && (
+          <form onSubmit={handleSearch} className="flex gap-2 mt-4 relative z-10">
+            <Input 
+              placeholder="Search city..." 
+              value={searchQuery} 
+              onChange={e => setSearchQuery(e.target.value)}
+              className="bg-white/10 border-white/20 text-white placeholder:text-white/50 h-9 shrink"
+            />
+            <Button type="submit" size="sm" variant="secondary" className="h-9 shrink-0 shadow-sm">Search</Button>
+          </form>
+        )}
       </CardHeader>
       
       <CardContent className="pt-0">

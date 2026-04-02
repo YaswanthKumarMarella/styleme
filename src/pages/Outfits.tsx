@@ -9,7 +9,7 @@ import { Badge } from '@/components/ui/badge';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
-import { Heart, Share2, Eye, CalendarPlus } from 'lucide-react';
+import { Heart, Share2, Eye, CalendarPlus, Sparkles } from 'lucide-react';
 import { weatherService, WeatherData } from '@/services/weatherService';
 
 interface WardrobeItem {
@@ -27,9 +27,11 @@ interface OutfitCombo {
   name: string;
   items: WardrobeItem[];
   weather: string;
+  temperature?: number;
   occasion: string;
   image: string;
   favorite: boolean;
+  reason?: string;
 }
 
 // Start empty, we will add them from the API
@@ -40,6 +42,7 @@ const Outfits = () => {
   const [weather, setWeather] = useState<WeatherData | null>(null);
   const [currentOccasion, setCurrentOccasion] = useState<string>('Casual');
   const [currentMood, setCurrentMood] = useState<string>('Happy');
+  const [currentGender, setCurrentGender] = useState<string>('Women');
   const [selectedItems, setSelectedItems] = useState<WardrobeItem[]>([]);
   const [wardrobe, setWardrobe] = useState<WardrobeItem[]>([]);
   const [isGenerating, setIsGenerating] = useState(false);
@@ -47,19 +50,9 @@ const Outfits = () => {
   const [scheduleDate, setScheduleDate] = useState<string>('');
 
   useEffect(() => {
-    const fetchWeather = async () => {
-      try {
-        const coords = await weatherService.getCurrentLocation();
-        const weatherData = await weatherService.getCurrentWeather(coords);
-        setWeather(weatherData);
-      } catch (error) {
-        console.error('Failed to fetch weather:', error);
-      }
-    };
-    
     const fetchWardrobe = async () => {
         try {
-            const res = await fetch('http://localhost:3000/api/wardrobe');
+            const res = await fetch('/api/wardrobe');
             if (res.ok) {
                 const data = await res.json();
                 setWardrobe(data);
@@ -69,7 +62,6 @@ const Outfits = () => {
         }
     }
 
-    fetchWeather();
     fetchWardrobe();
   }, []);
 
@@ -82,17 +74,23 @@ const Outfits = () => {
   const generateAIOutfit = async () => {
     setIsGenerating(true);
     try {
-        const res = await fetch('http://localhost:3000/api/recommendations', {
+        const res = await fetch('/api/recommendations', {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify({
                 weather: { temperature: weather?.main?.temp || 20, condition: weather?.weather[0]?.main || 'Clear' },
                 occasion: currentOccasion,
-                mood: currentMood
+                mood: currentMood,
+                gender: currentGender
             })
         });
         if (res.ok) {
             const data = await res.json();
+            
+            if (data.warning) {
+                alert(data.warning);
+            }
+            
             if (data.recommendations && data.recommendations.length > 0) {
                 const formattedRecs = data.recommendations.map((r: any) => ({
                     ...r,
@@ -130,7 +128,7 @@ const Outfits = () => {
   const handleScheduleApiRequest = async () => {
     if (!scheduleOutfit || !scheduleDate) return;
     try {
-        const res = await fetch('http://localhost:3000/api/calendar/schedule', {
+        const res = await fetch('/api/calendar/schedule', {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify({
@@ -212,7 +210,7 @@ const Outfits = () => {
                                 <div className="flex flex-col items-center justify-center">
                                   {outfit.items.slice(0, 3).map((item, idx) => (
                                     <div key={idx} className={`w-20 h-20 rounded shadow-md bg-white overflow-hidden ${idx > 0 ? '-mt-6' : ''} border-2 border-white relative`} style={{ zIndex: 10 - idx }}>
-                                      <img src={`http://localhost:3000${item.image_url}`} alt={item.name} className="w-full h-full object-cover" />
+                                      <img src={`${item.image_url}`} alt={item.name} className="w-full h-full object-cover" />
                                     </div>
                                   ))}
                                 </div>
@@ -262,10 +260,19 @@ const Outfits = () => {
                                   </Badge>
                                 ))}
                               </div>
-                              <div className="flex justify-between items-center text-sm text-muted-foreground">
-                                <span>{outfit.weather}</span>
-                                <Badge variant="secondary">{outfit.occasion}</Badge>
+                              <div className="flex flex-wrap gap-2 mt-1">
+                                <Badge variant="default" className="bg-blue-500 hover:bg-blue-600 text-white shadow-sm border-none">
+                                  🌤️ {outfit.weather} {outfit.temperature !== undefined ? `(${outfit.temperature}°C)` : ''}
+                                </Badge>
+                                <Badge variant="secondary" className="bg-emerald-100 text-emerald-800 dark:bg-emerald-900 dark:text-emerald-300 shadow-sm border-none">
+                                  🎯 {outfit.occasion}
+                                </Badge>
                               </div>
+                              {outfit.reason && (
+                                <p className="text-sm font-medium text-slate-800 bg-white/60 p-3 rounded-md mt-3 shadow-sm border border-white/50">
+                                  {outfit.reason}
+                                </p>
+                              )}
                             </div>
                             <Button variant="outline" className="w-full mt-3" size="sm">
                               <Share2 className="h-4 w-4 mr-2" />
@@ -281,7 +288,10 @@ const Outfits = () => {
             </div>
 
             <div className="space-y-6">
-              <WeatherWidget />
+              {/* Weather Widget */}
+              <div className="bg-gradient-secondary rounded-2xl p-6 text-white shadow-elegant relative overflow-hidden">
+                <WeatherWidget onWeatherChange={(w) => setWeather(w)} />
+              </div>
               
               {/* Today's Context Module */}
               <Card className="shadow-soft">
@@ -320,7 +330,25 @@ const Outfits = () => {
                         ))}
                     </div>
                   </div>
-                </CardContent>
+
+                <div className="space-y-3 mt-6">
+                  <h3 className="text-sm font-medium text-muted-foreground flex items-center gap-2">
+                    <Sparkles className="h-4 w-4" /> Target Gender
+                  </h3>
+                  <div className="flex flex-col gap-2">
+                    {['Women', 'Men'].map(gender => (
+                      <Button
+                        key={gender}
+                        variant={currentGender === gender ? "default" : "outline"}
+                        className={`justify-start ${currentGender === gender ? 'bg-gradient-primary border-none shadow-md' : ''}`}
+                        onClick={() => setCurrentGender(gender)}
+                      >
+                        {gender}
+                      </Button>
+                    ))}
+                  </div>
+                </div>
+              </CardContent>
               </Card>
             </div>
           </div>

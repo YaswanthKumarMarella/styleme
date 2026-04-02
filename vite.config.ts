@@ -8,6 +8,12 @@ export default defineConfig(({ mode }) => ({
   server: {
     host: "::",
     port: 8080,
+    proxy: {
+      '/api': 'http://localhost:3000',
+      '/uploads': 'http://localhost:3000',
+      '/profile': 'http://localhost:3000',
+      '/try-on': 'http://localhost:8000'
+    }
   },
   plugins: [
     react(),

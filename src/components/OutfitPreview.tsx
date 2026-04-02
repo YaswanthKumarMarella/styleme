@@ -24,6 +24,7 @@ interface OutfitPreviewProps {
 
 export const OutfitPreview = ({ selectedItems, onPreview }: OutfitPreviewProps) => {
   const [userImage, setUserImage] = useState<string>('');
+  const [userGender, setUserGender] = useState<string>('Women');
   const [previewOpen, setPreviewOpen] = useState(false);
   const [mergedImage, setMergedImage] = useState<string>('');
   const [isMerging, setIsMerging] = useState(false);
@@ -59,17 +60,17 @@ export const OutfitPreview = ({ selectedItems, onPreview }: OutfitPreviewProps) 
       const bottoms = selectedItems.filter(i => botCategories.includes(i.category.toLowerCase()) || botCategories.includes(i.category));
       
       if (tops.length > 0) {
-          const topRes = await fetch(`http://localhost:3000${tops[0].image_url}`);
+          const topRes = await fetch(`${tops[0].image_url}`);
           const topBlob = await topRes.blob();
           formData.append('top', topBlob, 'top.png');
       }
       if (bottoms.length > 0) {
-          const botRes = await fetch(`http://localhost:3000${bottoms[0].image_url}`);
+          const botRes = await fetch(`${bottoms[0].image_url}`);
           const botBlob = await botRes.blob();
           formData.append('bottom', botBlob, 'bottom.png');
       }
       
-      const aiRes = await fetch('http://localhost:8000/try-on', {
+      const aiRes = await fetch('/try-on', {
          method: 'POST',
          body: formData
       });
@@ -131,6 +132,22 @@ export const OutfitPreview = ({ selectedItems, onPreview }: OutfitPreviewProps) 
               </div>
             )}
           </div>
+          <div className="mt-4">
+            <Label>Gender of Person in Photo</Label>
+            <div className="flex gap-2 mt-2">
+              {['Women', 'Men'].map(g => (
+                <Button 
+                   key={g} 
+                   variant={userGender === g ? "default" : "outline"} 
+                   onClick={() => setUserGender(g)} 
+                   size="sm"
+                   className={userGender === g ? 'bg-gradient-primary border-none shadow-md' : ''}
+                >
+                   {g}
+                </Button>
+              ))}
+            </div>
+          </div>
         </div>
 
         {selectedItems.length > 0 && (
@@ -188,25 +205,37 @@ export const OutfitPreview = ({ selectedItems, onPreview }: OutfitPreviewProps) 
               <div className="text-center">
                 <h4 className="font-medium mb-3">Outfit Combination</h4>
                 <div className="bg-gradient-accent rounded-lg p-6 h-full flex flex-col justify-center">
-                  <div className="space-y-4 flex flex-col items-center">
+                  <div className="space-y-4 flex flex-col items-center max-h-[400px] overflow-y-auto w-full">
                     {selectedItems.map((item, index) => (
                       <div
                         key={index}
                         className="p-2 bg-card rounded-lg shadow-soft text-center w-full max-w-[200px]"
                       >
-                        <div className="w-full h-32 bg-secondary/20 rounded-md overflow-hidden mb-2">
-                           <img src={`http://localhost:3000${item.image_url}`} alt={item.name} className="w-full h-full object-cover" />
+                        <div className="w-full h-32 bg-white rounded-md overflow-hidden mb-2 shadow-sm p-1">
+                           <img src={`${item.image_url}`} alt={item.name} className="w-full h-full object-contain" />
                         </div>
                         <p className="font-medium">{item.name}</p>
+                        {item.gender && item.gender !== 'Unisex' && (
+                           <p className="text-xs text-muted-foreground">{item.gender}</p>
+                        )}
                       </div>
                     ))}
                   </div>
                   
-                  <div className="mt-6 p-4 bg-primary/10 rounded-lg">
-                    <p className="text-sm text-primary font-medium">
-                      💡 This is a preview of how your selected outfit items would look together!
-                    </p>
-                  </div>
+                  {userGender && selectedItems.some(item => item.gender && item.gender !== 'Unisex' && item.gender !== userGender) ? (
+                    <div className="mt-6 p-4 bg-red-100 dark:bg-red-900/30 rounded-lg border border-red-200">
+                      <p className="text-sm text-red-600 dark:text-red-400 font-medium whitespace-pre-line text-left">
+                        ⚠️ Gender Mismatch Detected!{"\n"}
+                        You selected an outfit piece designed for {selectedItems.find(i => i.gender && i.gender !== 'Unisex' && i.gender !== userGender)?.gender}, but your selected gender is {userGender}. The AI may struggle to perfectly map the cloth geometry onto your body parameters.
+                      </p>
+                    </div>
+                  ) : (
+                    <div className="mt-6 p-4 bg-primary/10 rounded-lg">
+                      <p className="text-sm text-primary font-medium">
+                        💡 This is a preview of how your selected outfit items would look together!
+                      </p>
+                    </div>
+                  )}
                 </div>
               </div>
             </div>

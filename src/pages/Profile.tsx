@@ -11,6 +11,31 @@ const Profile = () => {
   const { user, logout, isLoading } = useAuth();
   const { toast } = useToast();
   const [isRedirecting, setIsRedirecting] = useState(false);
+  const [stats, setStats] = useState({ items: 0, outfits: 0, events: 0, favorites: 0 });
+
+  useEffect(() => {
+    if (!user) return;
+    const fetchStats = async () => {
+      try {
+        const [wardrobeRes, eventsRes] = await Promise.all([
+          fetch('/api/wardrobe'),
+          fetch('/api/calendar/scheduled')
+        ]);
+        if (wardrobeRes.ok && eventsRes.ok) {
+           const wardrobe = await wardrobeRes.json();
+           const events = await eventsRes.json();
+           const favCount = wardrobe.filter((i: any) => i.favorite).length;
+           setStats({
+             items: wardrobe.length,
+             outfits: favCount, // Legacy Saved Outfits count
+             events: events.length,
+             favorites: favCount
+           });
+        }
+      } catch (err) {}
+    };
+    fetchStats();
+  }, [user]);
 
   useEffect(() => {
     // Show welcome toast when user first loads profile
@@ -148,19 +173,19 @@ const Profile = () => {
                       <h3 className="text-lg font-semibold mb-4">Wardrobe Stats</h3>
                       <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
                         <div className="text-center p-4 bg-gradient-accent rounded-lg">
-                          <div className="text-2xl font-bold">0</div>
+                          <div className="text-2xl font-bold">{stats.items}</div>
                           <div className="text-sm text-muted-foreground">Items</div>
                         </div>
                         <div className="text-center p-4 bg-gradient-accent rounded-lg">
-                          <div className="text-2xl font-bold">0</div>
+                          <div className="text-2xl font-bold">{stats.outfits}</div>
                           <div className="text-sm text-muted-foreground">Outfits</div>
                         </div>
                         <div className="text-center p-4 bg-gradient-accent rounded-lg">
-                          <div className="text-2xl font-bold">0</div>
+                          <div className="text-2xl font-bold">{stats.events}</div>
                           <div className="text-sm text-muted-foreground">Events</div>
                         </div>
                         <div className="text-center p-4 bg-gradient-accent rounded-lg">
-                          <div className="text-2xl font-bold">0</div>
+                          <div className="text-2xl font-bold">{stats.favorites}</div>
                           <div className="text-sm text-muted-foreground">Favorites</div>
                         </div>
                       </div>

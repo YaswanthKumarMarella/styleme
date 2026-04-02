@@ -1,5 +1,5 @@
 import * as tf from '@tensorflow/tfjs';
-import jpeg from 'jpeg-js';
+import { Jimp } from 'jimp';
 import fs from 'fs';
 import path from 'path';
 
@@ -42,9 +42,9 @@ export const loadModel = async () => {
     }
 };
 
-const imageBufferToTensor = (imageBuffer) => {
-    const rawImageData = jpeg.decode(imageBuffer, { useTArray: true });
-    const { width, height, data } = rawImageData;
+const getImageTensor = async (imagePath) => {
+    const image = await Jimp.read(imagePath);
+    const { width, height, data } = image.bitmap;
     
     const numPixels = width * height;
     const values = new Int32Array(numPixels * 3);
@@ -59,7 +59,10 @@ const imageBufferToTensor = (imageBuffer) => {
     const resizedImage = tf.image.resizeBilinear(tensor, [IMG_SIZE, IMG_SIZE]);
     const normalizedImage = resizedImage.div(255.0);
     
+    // Dispose intermediate tensors to prevent memory leaks!
     tensor.dispose();
+    resizedImage.dispose();
+    
     return normalizedImage;
 };
 
@@ -67,8 +70,7 @@ export const classifyImage = async (imagePath) => {
     if (!customModel) await loadModel();
     
     try {
-        const imageBuffer = fs.readFileSync(imagePath);
-        const tensor = imageBufferToTensor(imageBuffer);
+        const tensor = await getImageTensor(imagePath);
         
         // Pass through model
         const batchedTensor = tensor.expandDims(0);
@@ -82,6 +84,7 @@ export const classifyImage = async (imagePath) => {
         const categoryIndex = results[0] >= results[1] ? 0 : 1;
         const category = categoryIndex === 0 ? 'Tops' : 'Bottoms';
         
+        // Properly dispose all remaining tensors!
         tf.dispose([tensor, batchedTensor, prediction]);
         
         return category;

@@ -154,11 +154,15 @@ app.post("/api/wardrobe/upload", upload.single("image"), async (req, res) => {
             console.log("AI Microservice offline, keeping original background", err.message);
         }
         
-        // Use CNN Model to detect clothing type
-        const category = await classifyImage(imagePath);
+        const { name = "Unnamed Item", category: userCategory, color = "Unknown", season = "All", gender = "Unisex" } = req.body;
+        
+        let category = userCategory;
+        if (!category) {
+            // Use CNN Model to detect clothing type if no explicit category is provided
+            category = await classifyImage(imagePath);
+        }
         
         const id = uuidv4();
-        const { name = "Unnamed Item", color = "Unknown", season = "All", gender = "Unisex" } = req.body;
         
         await db.run(
             `INSERT INTO wardrobe_items (id, user_id, name, image_url, category, color, season, gender) VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
@@ -247,7 +251,7 @@ app.delete("/api/calendar/scheduled/:id", async (req, res) => {
 
 // --- RECOMMENDATION ROUTE ---
 app.post("/api/recommendations", async (req, res) => {
-    const { weather, occasion, mood, date } = req.body;
+    const { weather, occasion, mood, date, gender } = req.body;
     
     try {
         const items = await db.all(`SELECT * FROM wardrobe_items WHERE user_id = 'test_user'`);
@@ -275,32 +279,87 @@ app.post("/api/recommendations", async (req, res) => {
             filteredItems = filteredItems.filter(i => !wornItemIds.has(i.id));
         }
         
-        // Rule: If hot weather, filter out heavy jackets
-        if (weather?.temperature > 25) {
-             filteredItems = filteredItems.filter(i => i.category !== 'Jackets');
+        // Rule: If hot weather, filter out heavy/warm layers
+        if (weather?.temperature >= 25) {
+             const warmCategories = ['sweater', 'hoodie', 'jacket', 'jackets', 'coat', 'blazer', 'suit', 'raincoat'];
+             filteredItems = filteredItems.filter(i => !warmCategories.includes(i.category.toLowerCase()));
         }
         
-        // Assemble an outfit randomly based on Occasion
-        const tops = filteredItems.filter(i => i.category === 'Tops');
-        const bottoms = filteredItems.filter(i => i.category === 'Bottoms');
-        const jackets = filteredItems.filter(i => i.category === 'Jackets');
-        const dresses = filteredItems.filter(i => i.category === 'Dresses');
+        // Helper to categorize items robustly
+        const isTop = (c) => ['tops', 'shirt', 'tshirt', 'kurta', 'top', 'blouse'].includes(c.toLowerCase());
+        const isBottom = (c) => ['bottoms', 'pant', 'jeans', 'shorts', 'skirt'].includes(c.toLowerCase());
+        const isDress = (c) => ['dresses', 'saree', 'dress', 'lehenga', 'gown', 'traditional'].includes(c.toLowerCase());
+        const isRaincoat = (c) => ['raincoat', 'jacket', 'blazer', 'suit', 'jackets'].includes(c.toLowerCase());
+        
+        // Pick a base gender for this outfit explicitly from user request, default to Women
+        const targetGender = gender || 'Women';
+        const isGenderMatch = (itemGender) => !itemGender || itemGender.toLowerCase() === 'unisex' || itemGender.toLowerCase() === targetGender.toLowerCase();
+        
+        const validItems = filteredItems.filter(i => isGenderMatch(i.gender));
+        
+        const tops = validItems.filter(i => isTop(i.category));
+        const bottoms = validItems.filter(i => isBottom(i.category));
+        const dresses = validItems.filter(i => isDress(i.category));
+        
+        const raincoats = validItems.filter(i => i.category.toLowerCase().includes('raincoat') || i.name.toLowerCase().includes('rain'));
+        const warmLayers = validItems.filter(i => ['sweater', 'hoodie', 'jacket', 'jackets', 'coat', 'blazer', 'suit'].includes(i.category.toLowerCase()));
         
         let combinations = [];
+        
+        // Analyze Weather for Outerwear
+        const condition = (weather?.condition || "Clear").toLowerCase();
+        const isRaining = condition.includes("rain") || condition.includes("drizzle") || condition.includes("storm");
+        const isWinter = weather?.temperature < 15;
+        const isSummer = weather?.temperature >= 25;
+
+        // Generate AI Reasoning String
+        let aiReason = `Selected a cohesive ${targetGender !== 'Unisex' ? targetGender + "'s" : "Unisex"} outfit for your ${occasion || 'Casual'} occasion. `;
+        let weatherWarning = null;
+
+        if (isRaining) {
+            aiReason += "Added outer wear for the rainy weather.";
+            if (raincoats.length === 0) {
+                weatherWarning = "⚠️ ALERT: It is currently raining in your location, but you don't have a Raincoat in your wardrobe! To stay dry, please upload a raincoat category item!";
+            }
+        }
+        else if (isWinter) {
+            aiReason += "Added warm layers for the cold temperature.";
+            if (warmLayers.length === 0) {
+                weatherWarning = "⚠️ ALERT: It is winter/cold in your location! You do not have a Sweater or Jacket in your wardrobe! Please upload warm layering items to stay safe.";
+            }
+        }
+        else if (isSummer) aiReason += "Strictly breathable top and bottom layers for the hot weather.";
+        else aiReason += "Perfect baseline combination for pleasant weather.";
+
         // Generate up to 5 random combinations to score
         for(let i=0; i<5; i++) {
             let combo = [];
-            // AI Logic: Women might wear a dress, Men a top and bottom. Pick whatever is available.
+            
+            // Foundation: Top+Bottom or Dress
             if (dresses.length > 0 && Math.random() > 0.5) {
                 combo.push(dresses[Math.floor(Math.random() * dresses.length)]);
             } else {
                 if (tops.length > 0) combo.push(tops[Math.floor(Math.random() * tops.length)]);
                 if (bottoms.length > 0) combo.push(bottoms[Math.floor(Math.random() * bottoms.length)]);
             }
-            // Add jacket if weather is cool
-            if (weather?.temperature < 20 && jackets.length > 0) {
-                 combo.push(jackets[Math.floor(Math.random() * jackets.length)]);
+            
+            // Layering Additions based on weather
+            if (isRaining) {
+                if (raincoats.length > 0) {
+                    combo.push(raincoats[Math.floor(Math.random() * raincoats.length)]);
+                } else if (warmLayers.length > 0) {
+                    // Fallback to sweater/jacket if no raincoat available
+                    combo.push(warmLayers[Math.floor(Math.random() * warmLayers.length)]);
+                }
+            } else if (isWinter) {
+                if (warmLayers.length > 0) {
+                    combo.push(warmLayers[Math.floor(Math.random() * warmLayers.length)]);
+                } else if (raincoats.length > 0) {
+                    // Fallback to raincoat as windbreaker if no sweater available
+                    combo.push(raincoats[Math.floor(Math.random() * raincoats.length)]);
+                }
             }
+            
             if (combo.length > 0) combinations.push(combo);
         }
         
@@ -342,15 +401,17 @@ app.post("/api/recommendations", async (req, res) => {
         
         const outfitCombo = {
             id: uuidv4(),
-            name: `${mood || 'Perfect'} ${occasion || 'Day'} Outfit`,
+            name: `${targetGender !== 'Unisex' ? targetGender + "'s" : "Unisex"} ${occasion || 'Casual'} Outfit`,
             items: recommendedOutfit,
             weather: weather?.condition || 'Unknown',
+            temperature: weather?.temperature ? Math.round(weather.temperature) : undefined,
             occasion: occasion || 'Casual',
             image: recommendedOutfit[0]?.image_url || '/placeholder.svg',
-            favorite: false
+            favorite: false,
+            reason: aiReason
         };
         
-        res.json({ recommendations: [outfitCombo] });
+        res.json({ recommendations: [outfitCombo], warning: weatherWarning });
     } catch (e) {
         res.status(500).json({ error: e.message });
     }
